@@ -1,0 +1,31 @@
+{
+  "manifest_version": 3,
+  "name": "Where Did My Salary Go!!",
+  "version": "1.0.0",
+  "description": "AI personal-finance assistant — finds subscriptions, money leaks, and where your salary goes. Read-only email, your own LLM key.",
+  "permissions": ["sidePanel", "storage", "identity"],
+  "host_permissions": [
+    "https://api.openai.com/*",
+    "https://api.anthropic.com/*",
+    "https://generativelanguage.googleapis.com/*",
+    "https://oauth2.googleapis.com/*",
+    "https://openidconnect.googleapis.com/*",
+    "https://graph.microsoft.com/*",
+    "https://login.microsoftonline.com/*"
+  ],
+  "background": {
+    "service_worker": "background.js",
+    "type": "module"
+  },
+  "side_panel": {
+    "default_path": "index.html"
+  },
+  "action": {
+    "default_title": "Where Did My Salary Go!!"
+  },
+  "icons": {
+    "16": "icons/icon16.png",
+    "48": "icons/icon48.png",
+    "128": "icons/icon128.png"
+  }
+}

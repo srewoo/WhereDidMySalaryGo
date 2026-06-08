@@ -1,0 +1,49 @@
+@import 'tailwindcss';
+
+/* Brand palette — mirrors the approved side-panel design system. */
+@theme {
+  --color-ink: #0f1729;
+  --color-ink-soft: #5b6577;
+  --color-ink-faint: #93a0b4;
+  --color-line: #eef1f6;
+  --color-line-strong: #e2e7f0;
+
+  --color-brand: #16c784;
+  --color-brand-deep: #0fa36b;
+  --color-brand-wash: #e9faf3;
+  --color-danger: #f0445a;
+  --color-danger-wash: #fdecef;
+  --color-warn: #ff9f1c;
+  --color-warn-wash: #fff5e6;
+  --color-violet: #6c5ce7;
+  --color-violet-wash: #efeaff;
+  --color-brandblue: #3b82f6;
+  --color-brandblue-wash: #e9f1ff;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+}
+
+body {
+  margin: 0;
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Inter, Roboto, sans-serif;
+  color: var(--color-ink);
+  background: #fff;
+  /* Chrome side panel is ~360–400px; constrain so dev preview matches. */
+  width: 100%;
+}
+
+* {
+  -webkit-font-smoothing: antialiased;
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  width: 0;
+}
+
+.tabular {
+  font-variant-numeric: tabular-nums;
+}

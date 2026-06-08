@@ -1,0 +1,39 @@
+<svg width="128" height="128" viewBox="0 0 128 128" fill="none" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Where Did My Salary Go logo">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="128" y2="128" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#1be08f"/>
+      <stop offset="1" stop-color="#0c8f5d"/>
+    </linearGradient>
+    <linearGradient id="coin" x1="20" y1="18" x2="80" y2="78" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#ffffff"/>
+      <stop offset="1" stop-color="#eafff5"/>
+    </linearGradient>
+    <filter id="soft" x="-20%" y="-20%" width="140%" height="140%">
+      <feDropShadow dx="0" dy="3" stdDeviation="3" flood-color="#063d28" flood-opacity="0.25"/>
+    </filter>
+  </defs>
+
+  <!-- app tile -->
+  <rect x="2" y="2" width="124" height="124" rx="30" fill="url(#bg)"/>
+
+  <!-- coin (the salary) -->
+  <g filter="url(#soft)">
+    <circle cx="50" cy="48" r="31" fill="url(#coin)"/>
+    <circle cx="50" cy="48" r="31" fill="none" stroke="#0fa36b" stroke-opacity="0.18" stroke-width="2"/>
+  </g>
+
+  <!-- rupee mark -->
+  <g stroke="#0fa36b" stroke-width="4.5" stroke-linecap="round" fill="none">
+    <line x1="40" y1="35" x2="62" y2="35"/>
+    <line x1="40" y1="44" x2="62" y2="44"/>
+    <path d="M44 35 C60 35 60 53 44 53 L40 53"/>
+    <line x1="43" y1="53" x2="61" y2="64"/>
+  </g>
+
+  <!-- the leak: salary dripping away to the corner -->
+  <g fill="#ffffff">
+    <path d="M86 74 C86 80 80 82 80 87 a6 6 0 1 0 12 0 C92 82 86 80 86 74 Z" opacity="0.96"/>
+    <circle cx="103" cy="99" r="5.5" opacity="0.8"/>
+    <circle cx="114" cy="113" r="3.5" opacity="0.6"/>
+  </g>
+</svg>

@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Help · Where Did My Salary Go!!</title>
+<style>
+  :root { --brand:#16c784; --deep:#0fa36b; --ink:#0f1729; --soft:#5b6577; --line:#eef1f6; --wash:#e9faf3; }
+  * { box-sizing:border-box; margin:0; padding:0; }
+  body { font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Inter,Roboto,sans-serif; color:var(--ink); line-height:1.65; background:#fff; }
+  .hero { background:linear-gradient(135deg,#1be08f,#0c8f5d); color:#fff; padding:40px 24px 32px; }
+  .wrap { max-width:760px; margin:0 auto; padding:0 24px; }
+  .hero .wrap { padding:0; }
+  .badge { width:56px; height:56px; border-radius:16px; background:rgba(255,255,255,.18); display:grid; place-items:center; font-size:28px; margin-bottom:16px; }
+  h1 { font-size:30px; letter-spacing:-.02em; }
+  .hero p { opacity:.92; margin-top:8px; font-size:15px; }
+  main { padding:36px 0 64px; }
+  h2 { font-size:19px; margin:32px 0 10px; letter-spacing:-.01em; }
+  h2:first-child { margin-top:0; }
+  p, li { color:var(--soft); font-size:15px; }
+  ul { margin:8px 0 0 20px; }
+  li { margin:6px 0; }
+  .card { border:1px solid var(--line); border-radius:14px; padding:18px 20px; margin-top:14px; }
+  .step { display:flex; gap:14px; padding:12px 0; border-bottom:1px solid var(--line); }
+  .step:last-child { border-bottom:0; }
+  .num { width:28px; height:28px; border-radius:9px; background:var(--wash); color:var(--deep); display:grid; place-items:center; font-weight:800; font-size:14px; flex:none; }
+  .step b { color:var(--ink); }
+  code { background:var(--line); padding:2px 6px; border-radius:6px; font-size:13px; }
+  a { color:var(--deep); font-weight:600; }
+  footer { border-top:1px solid var(--line); padding:24px; text-align:center; color:#93a0b4; font-size:13px; }
+</style>
+</head>
+<body>
+  <header class="hero">
+    <div class="wrap">
+      <div class="badge">💸</div>
+      <h1>Help &amp; Getting Started</h1>
+      <p>Find where your salary leaks — no manual budgeting, your own AI key, read-only email.</p>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <h2>What this extension does</h2>
+    <p>It reads receipt, invoice, subscription, and payment emails (read-only) and automatically finds your subscriptions, recurring spend, forgotten or duplicate services, and price increases — then summarises where your money goes.</p>
+
+    <h2>Set up in 3 steps</h2>
+    <div class="card">
+      <div class="step"><div class="num">1</div><div><b>Add your AI key.</b> Open <b>Settings</b> in the side panel, pick a provider (OpenAI, Google, or Anthropic), choose a model, paste your API key, and hit <b>Verify key</b>. The key is stored on your device and calls the provider directly — we never see it.</div></div>
+      <div class="step"><div class="num">2</div><div><b>Connect an inbox.</b> Under <b>Connected inboxes</b>, connect Google or Microsoft. We request <b>read-only</b> scopes only (<code>gmail.readonly</code> / <code>Mail.Read</code>) and scan just the <b>last 366 days</b>.</div></div>
+      <div class="step"><div class="num">3</div><div><b>Review your dashboard.</b> See salary vs spending, your subscriptions, the Money Leaks tab, and ask the AI Coach anything.</div></div>
+    </div>
+
+    <h2>Bring-your-own-key &amp; cost</h2>
+    <ul>
+      <li>You pay only your AI provider — there's no markup from us.</li>
+      <li>Free plan uses fast, low-cost models; Premium unlocks the latest flagship models.</li>
+      <li>Get a key: <a href="https://console.anthropic.com/settings/keys" target="_blank" rel="noreferrer">Anthropic</a> · <a href="https://platform.openai.com/api-keys" target="_blank" rel="noreferrer">OpenAI</a> · <a href="https://aistudio.google.com/app/apikey" target="_blank" rel="noreferrer">Google</a></li>
+    </ul>
+
+    <h2>The 366-day scan window</h2>
+    <p>We never read mail older than 366 days. That's enough to detect yearly renewals and year-over-year price changes while keeping your privacy footprint small. You can narrow it to 90 or 180 days in Settings.</p>
+
+    <h2>What we never do</h2>
+    <ul>
+      <li>Send, modify, or delete any email.</li>
+      <li>Access your bank account or make payments.</li>
+      <li>Cancel subscriptions for you — leak findings are suggestions only.</li>
+      <li>Store your passwords or sync your API key off-device.</li>
+    </ul>
+
+    <h2>Troubleshooting</h2>
+    <ul>
+      <li><b>“Key rejected by provider”</b> — re-check the key and that billing is enabled on your provider account.</li>
+      <li><b>Connect button disabled</b> — the build needs an OAuth client ID configured. See the project README.</li>
+      <li><b>No insights</b> — confirm the key verifies and your provider isn't rate-limited.</li>
+    </ul>
+  </main>
+
+  <footer>Where Did My Salary Go!! · v1.0 · <a href="privacy-policy.html">Privacy Policy</a></footer>
+</body>
+</html>

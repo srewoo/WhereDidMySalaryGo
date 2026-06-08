@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Privacy Policy · Where Did My Salary Go!!</title>
+<style>
+  :root { --brand:#16c784; --deep:#0fa36b; --ink:#0f1729; --soft:#5b6577; --line:#eef1f6; --wash:#e9faf3; }
+  * { box-sizing:border-box; margin:0; padding:0; }
+  body { font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Inter,Roboto,sans-serif; color:var(--ink); line-height:1.65; background:#fff; }
+  .hero { background:linear-gradient(135deg,#1be08f,#0c8f5d); color:#fff; padding:40px 24px 32px; }
+  .wrap { max-width:760px; margin:0 auto; padding:0 24px; }
+  .hero .wrap { padding:0; }
+  .badge { width:56px; height:56px; border-radius:16px; background:rgba(255,255,255,.18); display:grid; place-items:center; font-size:28px; margin-bottom:16px; }
+  h1 { font-size:30px; letter-spacing:-.02em; }
+  .hero p { opacity:.92; margin-top:8px; font-size:14px; }
+  main { padding:36px 0 64px; }
+  h2 { font-size:18px; margin:30px 0 8px; }
+  h2:first-child { margin-top:0; }
+  p, li { color:var(--soft); font-size:15px; }
+  ul { margin:8px 0 0 20px; }
+  li { margin:6px 0; }
+  .pill { display:inline-block; background:var(--wash); color:var(--deep); font-weight:700; font-size:12px; padding:4px 10px; border-radius:999px; }
+  a { color:var(--deep); font-weight:600; }
+  table { width:100%; border-collapse:collapse; margin-top:12px; font-size:14px; }
+  th, td { text-align:left; padding:10px 12px; border-bottom:1px solid var(--line); color:var(--soft); }
+  th { color:var(--ink); }
+  footer { border-top:1px solid var(--line); padding:24px; text-align:center; color:#93a0b4; font-size:13px; }
+</style>
+</head>
+<body>
+  <header class="hero">
+    <div class="wrap">
+      <div class="badge">🔒</div>
+      <h1>Privacy Policy</h1>
+      <p>Last updated: 8 June 2026</p>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <p><span class="pill">TL;DR</span> &nbsp;Your email content and your AI key stay on your device. We have no servers that receive them. Email access is read-only and limited to the last 366 days.</p>
+
+    <h2>1. Data we process</h2>
+    <table>
+      <tr><th>Data</th><th>Where it lives</th><th>Why</th></tr>
+      <tr><td>Email metadata &amp; receipt contents</td><td>Processed locally / via your chosen AI provider</td><td>Detect subscriptions &amp; spending</td></tr>
+      <tr><td>Your AI API key</td><td><code>chrome.storage.local</code> (this device only)</td><td>Call your AI provider directly</td></tr>
+      <tr><td>Settings &amp; connections</td><td><code>chrome.storage.local</code></td><td>Remember your preferences</td></tr>
+    </table>
+
+    <h2>2. Email access is read-only</h2>
+    <p>We request only read scopes — <code>gmail.readonly</code> for Google and <code>Mail.Read</code> for Microsoft. We cannot send, modify, or delete your email, and we never read messages older than 366 days.</p>
+
+    <h2>3. Your own AI key (BYO)</h2>
+    <p>AI insights run on an API key you provide. Requests go from your browser straight to your chosen provider (OpenAI, Google, or Anthropic). We do not proxy, log, or store your key off-device, and the contents you send are subject to that provider's privacy terms.</p>
+
+    <h2>4. What we never do</h2>
+    <ul>
+      <li>We never store your passwords.</li>
+      <li>We never sell or share your data.</li>
+      <li>We never access bank accounts or make payments.</li>
+      <li>We never cancel subscriptions on your behalf.</li>
+    </ul>
+
+    <h2>5. Your controls</h2>
+    <ul>
+      <li><b>Disconnect</b> any inbox at any time from Settings.</li>
+      <li><b>Delete all data</b> by removing the extension — local storage is cleared with it.</li>
+      <li><b>Revoke access</b> from your Google or Microsoft account security settings.</li>
+    </ul>
+
+    <h2>6. Security</h2>
+    <p>Data in transit uses HTTPS. Stored data lives in the browser's per-device extension storage. A future release will add WebCrypto envelope encryption for the stored API key.</p>
+
+    <h2>7. Contact</h2>
+    <p>Questions? See the <a href="help.html">Help page</a> or contact the project maintainers via the repository.</p>
+  </main>
+
+  <footer>Where Did My Salary Go!! · v1.0 · <a href="help.html">Help</a></footer>
+</body>
+</html>
