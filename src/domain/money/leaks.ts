@@ -1,9 +1,27 @@
-import type { Subscription } from '../types';
+import type { BillingFrequency, Subscription } from '../types';
 import { annualCost } from './subscriptions';
 
-/** A service is "forgotten" if no related email has been seen in this many days. */
+/** Baseline: a monthly service is "forgotten" if unseen for this many days. */
 export const FORGOTTEN_THRESHOLD_DAYS = 90;
 const MS_PER_DAY = 24 * 60 * 60 * 1000;
+
+/** Approximate days between charges for each cadence. */
+const CYCLE_DAYS: Record<BillingFrequency, number> = {
+  monthly: 30,
+  quarterly: 91,
+  yearly: 365,
+};
+
+/**
+ * "Forgotten" must be relative to billing cadence: a yearly subscription whose
+ * last receipt is 6 months old is perfectly normal, not unused. A service is
+ * only forgotten once it has clearly missed a billing cycle — i.e. unseen for
+ * ~2× its interval, floored at the monthly baseline. A flat 90-day rule would
+ * falsely flag every quarterly (~91d) and yearly (~365d) subscription.
+ */
+export function forgottenThresholdFor(sub: Subscription): number {
+  return Math.max(FORGOTTEN_THRESHOLD_DAYS, CYCLE_DAYS[sub.frequency] * 2);
+}
 
 export interface ForgottenLeak {
   readonly subscription: Subscription;
@@ -16,11 +34,15 @@ export function daysSince(lastSeen: string, now: Date): number {
   return Math.floor((now.getTime() - then) / MS_PER_DAY);
 }
 
-/** Forgotten-subscription finder (Feature 3). */
+/**
+ * Forgotten-subscription finder (Feature 3). The threshold is cadence-relative
+ * by default (see `forgottenThresholdFor`); pass `thresholdDays` to force a flat
+ * threshold across all subscriptions.
+ */
 export function findForgotten(
   subs: readonly Subscription[],
   now: Date,
-  thresholdDays = FORGOTTEN_THRESHOLD_DAYS,
+  thresholdDays?: number,
 ): ForgottenLeak[] {
   return subs
     .map((subscription) => ({
@@ -28,7 +50,7 @@ export function findForgotten(
       daysSinceLastSeen: daysSince(subscription.lastSeen, now),
       annualSaving: annualCost(subscription),
     }))
-    .filter((l) => l.daysSinceLastSeen >= thresholdDays)
+    .filter((l) => l.daysSinceLastSeen >= (thresholdDays ?? forgottenThresholdFor(l.subscription)))
     .sort((a, b) => b.daysSinceLastSeen - a.daysSinceLastSeen);
 }
 

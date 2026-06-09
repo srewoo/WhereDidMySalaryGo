@@ -52,7 +52,8 @@ export async function fetchJson(
     baseDelayMs = 400,
     signal,
     sleep = defaultSleep,
-    fetchImpl = fetch,
+    // Bind to globalThis — a bare `fetch` reference throws "Illegal invocation".
+    fetchImpl = globalThis.fetch.bind(globalThis),
   } = opts;
 
   let lastError: LlmError = new LlmError('Request failed', 'network');
@@ -68,7 +69,18 @@ export async function fetchJson(
       if (res.ok) return (await res.json()) as unknown;
 
       const kind = classify(res.status);
-      lastError = new LlmError(`Provider error ${res.status}`, kind, res.status);
+      // Surface the provider's own error text so failures are actionable.
+      let detail = '';
+      try {
+        detail = (await res.text()).slice(0, 200).replace(/\s+/g, ' ').trim();
+      } catch {
+        /* body unavailable */
+      }
+      lastError = new LlmError(
+        `Provider error ${res.status}${detail ? `: ${detail}` : ''}`,
+        kind,
+        res.status,
+      );
       // Throw now unless the status is retryable AND we have attempts left.
       if (!RETRYABLE_STATUS.has(res.status) || attempt === retries) throw lastError;
     } catch (err) {

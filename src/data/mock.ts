@@ -1,17 +1,19 @@
 import type { Subscription } from '../domain/types';
+import { totalMonthlyCost } from '../domain/money/subscriptions';
 
 /** "Today" anchor for the demo so leak detection is deterministic. */
 export const DEMO_NOW = new Date('2026-06-08T12:00:00Z');
 
 export const MONTHLY_INCOME = 100000;
-export const MONTHLY_SPEND = 72000;
+/** One-off spend only — subscriptions are tracked in `DEMO_SUBSCRIPTIONS_SPEND`. */
+export const MONTHLY_SPEND = 66500;
 
 /** Sample subscriptions drawn from the PRD examples. */
 export const MOCK_SUBSCRIPTIONS: Subscription[] = [
   {
     id: 'netflix',
     name: 'Netflix',
-    category: 'Entertainment',
+    category: 'Shopping',
     amount: 649,
     currency: 'INR',
     frequency: 'monthly',
@@ -24,7 +26,7 @@ export const MOCK_SUBSCRIPTIONS: Subscription[] = [
   {
     id: 'spotify',
     name: 'Spotify',
-    category: 'Entertainment',
+    category: 'Shopping',
     amount: 119,
     currency: 'INR',
     frequency: 'monthly',
@@ -34,7 +36,7 @@ export const MOCK_SUBSCRIPTIONS: Subscription[] = [
   {
     id: 'chatgpt',
     name: 'ChatGPT Plus',
-    category: 'Software',
+    category: 'Electronics',
     amount: 1699,
     currency: 'INR',
     frequency: 'monthly',
@@ -44,7 +46,7 @@ export const MOCK_SUBSCRIPTIONS: Subscription[] = [
   {
     id: 'canva',
     name: 'Canva Pro',
-    category: 'Software',
+    category: 'Electronics',
     amount: 699,
     currency: 'INR',
     frequency: 'monthly',
@@ -57,7 +59,7 @@ export const MOCK_SUBSCRIPTIONS: Subscription[] = [
   {
     id: 'audible',
     name: 'Audible',
-    category: 'Entertainment',
+    category: 'Shopping',
     amount: 199,
     currency: 'INR',
     frequency: 'monthly',
@@ -67,7 +69,7 @@ export const MOCK_SUBSCRIPTIONS: Subscription[] = [
   {
     id: 'gone',
     name: 'Google One',
-    category: 'Software',
+    category: 'Electronics',
     amount: 130,
     currency: 'INR',
     frequency: 'monthly',
@@ -78,7 +80,7 @@ export const MOCK_SUBSCRIPTIONS: Subscription[] = [
   {
     id: 'dropbox',
     name: 'Dropbox',
-    category: 'Software',
+    category: 'Electronics',
     amount: 1200,
     currency: 'INR',
     frequency: 'yearly',
@@ -89,7 +91,7 @@ export const MOCK_SUBSCRIPTIONS: Subscription[] = [
   {
     id: 'onedrive',
     name: 'OneDrive',
-    category: 'Software',
+    category: 'Electronics',
     amount: 200,
     currency: 'INR',
     frequency: 'monthly',
@@ -106,12 +108,25 @@ export interface CategorySpend {
   readonly deltaRatio: number;
 }
 
+/**
+ * Average monthly subscription spend in the sample data. Computed from the
+ * mock subscriptions so the demo dashboard's "Subs" figure matches the
+ * Subscriptions tab's "/month" total exactly.
+ */
+export const DEMO_SUBSCRIPTIONS_SPEND = Math.round(totalMonthlyCost(MOCK_SUBSCRIPTIONS));
+
+/**
+ * Category breakdown INCLUDES subscription spend (Shopping carries Netflix /
+ * Spotify / Audible; Electronics carries ChatGPT / Canva / cloud storage), so
+ * the "where did my salary go" view accounts for every rupee. One-off portion
+ * (`MONTHLY_SPEND`) + subscription portion (`DEMO_SUBSCRIPTIONS_SPEND`) equals
+ * the category total.
+ */
 export const MOCK_CATEGORY_SPEND: CategorySpend[] = [
   { category: 'Food', emoji: '🍔', amount: 18400, deltaRatio: 0.34 },
-  { category: 'Shopping', emoji: '🛍️', amount: 13600, deltaRatio: -0.08 },
-  { category: 'Entertainment', emoji: '🎬', amount: 8900, deltaRatio: 0 },
-  { category: 'Software', emoji: '💻', amount: 6300, deltaRatio: 0.05 },
+  { category: 'EMIs', emoji: '🏦', amount: 15000, deltaRatio: 0 },
+  { category: 'Shopping', emoji: '🛍️', amount: 14567, deltaRatio: -0.08 },
+  { category: 'Electronics', emoji: '📱', amount: 11728, deltaRatio: 0.05 },
   { category: 'Travel', emoji: '✈️', amount: 6100, deltaRatio: 0.12 },
-  { category: 'Transportation', emoji: '🚕', amount: 4200, deltaRatio: -0.03 },
-  { category: 'Utilities', emoji: '🏠', amount: 14500, deltaRatio: 0.02 },
+  { category: 'Utility Bills', emoji: '🧾', amount: 4500, deltaRatio: 0.02 },
 ];

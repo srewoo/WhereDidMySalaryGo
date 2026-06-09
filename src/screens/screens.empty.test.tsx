@@ -26,14 +26,14 @@ describe('empty states (fresh install — no scanned data)', () => {
   });
 
   it('Coach should show an empty state when there is no data', () => {
-    render(<CoachScreen provider="anthropic" model="claude-haiku-4-5" apiKey="" hasData={false} />);
+    render(<CoachScreen data={EMPTY_DATA} now={DEMO_NOW} provider="anthropic" model="claude-haiku-4-5" apiKey="" hasData={false} />);
     expect(screen.getByText(/coach is warming up/i)).toBeInTheDocument();
   });
 
   it('Coach empty state should offer a CTA into Settings', () => {
     const onOpenSettings = vi.fn();
     render(
-      <CoachScreen
+      <CoachScreen data={EMPTY_DATA} now={DEMO_NOW}
         provider="anthropic"
         model="claude-haiku-4-5"
         apiKey=""
@@ -47,7 +47,7 @@ describe('empty states (fresh install — no scanned data)', () => {
 
   it('pre-scan empty states should show a scanning affordance', () => {
     render(<DashboardScreen data={EMPTY_DATA} now={DEMO_NOW} />);
-    expect(screen.getByText(/scanning the last 366 days/i)).toBeInTheDocument();
+    expect(screen.getByText(/scanning the last 30 days/i)).toBeInTheDocument();
   });
 });
 
@@ -67,5 +67,39 @@ describe('populated states (demo data)', () => {
   it('Leaks should surface detected leaks', () => {
     render(<LeaksScreen subscriptions={DEMO_DATA.subscriptions} now={DEMO_NOW} />);
     expect(screen.getByText(/potential annual savings/i)).toBeInTheDocument();
+  });
+});
+
+describe('Dashboard re-scan control', () => {
+  it('should not show a re-scan button without an onRescan handler', () => {
+    render(<DashboardScreen data={DEMO_DATA} now={DEMO_NOW} />);
+    expect(screen.queryByRole('button', { name: /re-scan/i })).not.toBeInTheDocument();
+  });
+
+  it('should call onRescan when the button is clicked', () => {
+    const onRescan = vi.fn();
+    render(
+      <DashboardScreen data={DEMO_DATA} now={DEMO_NOW} onRescan={onRescan} lastScannedAt="2026-06-09" />,
+    );
+    expect(screen.getByText(/updated 2026-06-09/i)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: /re-scan/i }));
+    expect(onRescan).toHaveBeenCalledTimes(1);
+  });
+
+  it('should disable the button and show progress while scanning', () => {
+    const onRescan = vi.fn();
+    render(<DashboardScreen data={DEMO_DATA} now={DEMO_NOW} onRescan={onRescan} rescanning />);
+    const btn = screen.getByRole('button', { name: /re-scan/i });
+    expect(btn).toBeDisabled();
+    fireEvent.click(btn);
+    expect(onRescan).not.toHaveBeenCalled();
+    expect(screen.getByText(/scanning your inbox/i)).toBeInTheDocument();
+  });
+
+  it('should offer a re-scan even on the empty state', () => {
+    const onRescan = vi.fn();
+    render(<DashboardScreen data={EMPTY_DATA} now={DEMO_NOW} onRescan={onRescan} />);
+    expect(screen.getByRole('button', { name: /re-scan/i })).toBeInTheDocument();
+    expect(screen.getByText(/no spending yet/i)).toBeInTheDocument();
   });
 });

@@ -4,3 +4,5 @@ release
 coverage
 *.local
 .DS_Store
+*.md
+extension/store-assets/

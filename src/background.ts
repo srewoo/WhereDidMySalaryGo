@@ -1,27 +1,23 @@
 /**
- * MV3 service worker. The side panel must appear ONLY in the tab whose toolbar
- * icon was clicked — not globally across the window's tabs.
+ * MV3 service worker.
  *
- * Chrome's default is a window-global panel, so we:
- *   1. disable it globally, and
- *   2. enable + open it per-tab on click.
- * Switching to a tab where it was never opened shows nothing.
+ * The panel must not auto-open on every tab, but it must still open when the
+ * user clicks the toolbar icon. `sidePanel.open()` may ONLY be called directly
+ * inside the user-gesture handler — never after an awaited promise — so we call
+ * it synchronously here.
  */
 chrome.runtime.onInstalled.addListener(() => {
+  // Don't pop the panel open on every action click across tabs.
   void chrome.sidePanel
     .setPanelBehavior({ openPanelOnActionClick: false })
     .catch((err: unknown) => console.error('sidePanel behavior failed', err));
-  // Off everywhere by default; we turn it on for specific tabs.
-  void chrome.sidePanel
-    .setOptions({ enabled: false })
-    .catch((err: unknown) => console.error('sidePanel global disable failed', err));
 });
 
 chrome.action.onClicked.addListener((tab) => {
   const tabId = tab.id;
   if (tabId === undefined) return;
-  void chrome.sidePanel
-    .setOptions({ tabId, path: 'index.html', enabled: true })
-    .then(() => chrome.sidePanel.open({ tabId }))
+  // Open synchronously within the gesture; do not await anything first.
+  chrome.sidePanel
+    .open({ tabId })
     .catch((err: unknown) => console.error('sidePanel open failed', err));
 });

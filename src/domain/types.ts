@@ -1,17 +1,25 @@
 import { z } from 'zod';
 
-/** The ten spend categories defined in the PRD (Feature 4). */
+/**
+ * Spend categories surfaced in the dashboard. Beyond the original retail-centric
+ * six, real inboxes carry rent, insurance, healthcare, education and
+ * entertainment — folding those into "Shopping" both inflated that bucket and
+ * mislabelled the "biggest category" insight. `Other` is the explicit catch-all
+ * (so an unknown merchant is visibly unclassified, not silently "Shopping").
+ */
 export const CATEGORIES = [
   'Food',
   'Shopping',
+  'Electronics',
   'Travel',
-  'Entertainment',
-  'Software',
-  'Education',
-  'Utilities',
+  'Utility Bills',
+  'EMIs',
+  'Rent',
+  'Insurance',
   'Healthcare',
-  'Transportation',
-  'Housing',
+  'Education',
+  'Entertainment',
+  'Other',
 ] as const;
 
 export const categorySchema = z.enum(CATEGORIES);
@@ -39,6 +47,14 @@ export const subscriptionSchema = z.object({
   lastSeen: z.string().date(),
   /** Optional tag grouping interchangeable services (e.g. "cloud-storage"). */
   serviceGroup: z.string().optional(),
+  /**
+   * How the billing cadence was established. `measured` = inferred from ≥2 real
+   * charges. `assumed` = only one charge seen for a known service, so the
+   * monthly cadence is a guess. Assumed-cadence subs are listed but excluded
+   * from savings/leak figures (annualising one charge × 12 can overstate a
+   * yearly plan's cost by 12×). Absent ⇒ treated as `measured` (back-compat).
+   */
+  cadenceConfidence: z.enum(['measured', 'assumed']).optional(),
   priceHistory: z.array(pricePointSchema).default([]),
 });
 export type Subscription = z.infer<typeof subscriptionSchema>;

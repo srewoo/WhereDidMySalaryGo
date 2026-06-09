@@ -42,7 +42,7 @@ export function createLlmClient(
 
   async function verifyKey(opts: CompleteOptions = {}): Promise<KeyVerification> {
     try {
-      await complete([{ role: 'user', content: 'ping' }], { maxTokens: 1, ...opts });
+      await complete([{ role: 'user', content: 'ping' }], { maxTokens: 16, ...opts });
       return { ok: true };
     } catch (err) {
       if (err instanceof LlmError) {
@@ -50,7 +50,13 @@ export function createLlmClient(
         if (err.kind === 'rate_limit')
           return { ok: false, reason: 'Rate limited — try again shortly' };
         if (err.kind === 'timeout') return { ok: false, reason: 'Provider timed out' };
-        return { ok: false, reason: 'Could not reach provider' };
+        if (err.kind === 'network') return { ok: false, reason: 'Could not reach provider' };
+        // bad_response = the provider returned a 2xx we couldn't extract text from
+        // (e.g. a reasoning model that spent the tiny ping budget on thinking and
+        // emitted no content). The key was still ACCEPTED — that's all we verify.
+        if (err.kind === 'bad_response') return { ok: true };
+        // server error → show the provider's real message.
+        return { ok: false, reason: err.message };
       }
       return { ok: false, reason: 'Unexpected error' };
     }

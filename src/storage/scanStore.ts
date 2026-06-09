@@ -10,9 +10,24 @@ const categorySpendSchema = z.object({
   deltaRatio: z.number(),
 });
 
+const currencyTotalsSchema = z.object({
+  currency: z.string(),
+  spend: z.number(),
+  income: z.number(),
+  count: z.number(),
+});
+
 export const storedScanSchema = z.object({
   income: z.number(),
   spend: z.number(),
+  // Defaults keep scans written before these fields were added loadable.
+  subscriptionsSpend: z.number().default(0),
+  currency: z.string().default('INR'),
+  excludedCurrencyCount: z.number().default(0),
+  reportMonth: z.string().default(''),
+  hasIncome: z.boolean().default(true),
+  excludedLargeExpenseCount: z.number().default(0),
+  currencyBreakdown: z.array(currencyTotalsSchema).default([]),
   subscriptions: z.array(subscriptionSchema),
   categories: z.array(categorySpendSchema),
   scannedAt: z.string(),
@@ -29,8 +44,28 @@ export async function loadScan(store: KeyValueStore = defaultStore()): Promise<S
   return parsed.success ? parsed.data : null;
 }
 
-/** Save input — `truncated` is optional (zod fills the default). */
-export type ScanToSave = Omit<StoredScan, 'scannedAt' | 'truncated'> & { truncated?: boolean };
+/** Save input — fields with schema defaults are optional. */
+export type ScanToSave = Omit<
+  StoredScan,
+  | 'scannedAt'
+  | 'truncated'
+  | 'subscriptionsSpend'
+  | 'currency'
+  | 'excludedCurrencyCount'
+  | 'reportMonth'
+  | 'hasIncome'
+  | 'excludedLargeExpenseCount'
+  | 'currencyBreakdown'
+> & {
+  truncated?: boolean;
+  subscriptionsSpend?: number;
+  currency?: string;
+  excludedCurrencyCount?: number;
+  reportMonth?: string;
+  hasIncome?: boolean;
+  excludedLargeExpenseCount?: number;
+  currencyBreakdown?: StoredScan['currencyBreakdown'];
+};
 
 export async function saveScan(
   scan: ScanToSave,
@@ -51,6 +86,13 @@ export function scanToAppData(scan: StoredScan): AppData {
   return {
     income: scan.income,
     spend: scan.spend,
+    subscriptionsSpend: scan.subscriptionsSpend,
+    currency: scan.currency,
+    excludedCurrencyCount: scan.excludedCurrencyCount,
+    reportMonth: scan.reportMonth,
+    hasIncome: scan.hasIncome,
+    excludedLargeExpenseCount: scan.excludedLargeExpenseCount,
+    currencyBreakdown: scan.currencyBreakdown,
     subscriptions: scan.subscriptions,
     categories: scan.categories,
   };

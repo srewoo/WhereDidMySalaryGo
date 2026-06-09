@@ -23,6 +23,7 @@ import { OAUTH_CLIENT_IDS, isProviderConfigured } from './config/oauth';
 import { chromeIdentityDeps, connectEmail } from './integrations/identity';
 import { runScan } from './services/scanService';
 import { createLlmClient } from './domain/llm/client';
+import { cheapestModel, findModel } from './domain/llm/providers';
 import { validateApiKey } from './domain/llm/validateKey';
 import { createLlmEnricher, type Enricher } from './domain/agents/enrichAgent';
 import { DEMO_DATA, EMPTY_DATA, hasFinancialData } from './data/appData';
@@ -60,8 +61,17 @@ export function App() {
   const dataReady = hasFinancialData(data);
 
   async function handleSave(patch: Partial<Settings>) {
-    setSettings(await saveSettings(patch));
-    setTab('home');
+    const next = await saveSettings(patch);
+    setSettings(next);
+    // "Save & re-scan": if an inbox is connected this session, re-run the scan
+    // with the new settings (scan window, key) so changes take effect now.
+    const connected = connections[0];
+    const token = connected ? tokens[connected.provider] : undefined;
+    if (connected && token && !next.demoMode) {
+      await runInboxScan(connected.provider, token, true, next);
+    } else {
+      setTab('home');
+    }
   }
 
   async function handleConnect(provider: EmailProviderId) {
@@ -86,23 +96,30 @@ export function App() {
     }
   }
 
-  /** Builds the optional LLM enricher when a valid BYO key is configured. */
-  function buildEnricher(): Enricher | undefined {
-    if (!validateApiKey(settings.aiProvider, settings.apiKey).valid) return undefined;
-    return createLlmEnricher(
-      createLlmClient(settings.aiProvider, settings.apiKey, settings.aiModel),
-    );
+  /**
+   * Builds the optional LLM extractor when a valid BYO key is configured.
+   * Uses the provider's CHEAPEST model — extraction is high-volume and simple,
+   * so we don't burn the user's premium model on it (the Coach uses their pick).
+   */
+  function buildEnricher(cfg: Settings): Enricher | undefined {
+    if (!validateApiKey(cfg.aiProvider, cfg.apiKey).valid) return undefined;
+    return createLlmEnricher(createLlmClient(cfg.aiProvider, cfg.apiKey, cheapestModel(cfg.aiProvider)));
   }
 
-  async function runInboxScan(provider: EmailProviderId, accessToken: string, fullScreen: boolean) {
+  async function runInboxScan(
+    provider: EmailProviderId,
+    accessToken: string,
+    fullScreen: boolean,
+    cfg: Settings = settings,
+  ) {
     if (fullScreen) setScanning(true);
     else setBusy(provider);
     try {
-      const enrich = buildEnricher();
+      const enrich = buildEnricher(cfg);
       const result = await runScan({
         provider,
         accessToken,
-        scanDays: settings.scanDays,
+        scanDays: cfg.scanDays,
         now: new Date(),
         ...(enrich ? { enrich } : {}),
       });
@@ -110,6 +127,13 @@ export function App() {
         {
           income: result.income,
           spend: result.spend,
+          subscriptionsSpend: result.subscriptionsSpend,
+          currency: result.currency,
+          excludedCurrencyCount: result.excludedCurrencyCount,
+          reportMonth: result.reportMonth,
+          hasIncome: result.hasIncome,
+          excludedLargeExpenseCount: result.excludedLargeExpenseCount,
+          currencyBreakdown: result.currencyBreakdown,
           subscriptions: result.subscriptions,
           categories: result.categories,
           truncated: result.truncated,
@@ -126,9 +150,32 @@ export function App() {
     }
   }
 
-  function handleRescan(provider: EmailProviderId) {
-    const token = tokens[provider];
-    if (token) void runInboxScan(provider, token, false);
+  async function handleRescan(provider: EmailProviderId) {
+    setConnError(null);
+    let token = tokens[provider];
+    // Token lives only in memory; after a panel reload we re-acquire it
+    // (silent for Google if already granted, a quick popup for Microsoft).
+    if (!token) {
+      if (!isProviderConfigured(provider)) {
+        setConnError('OAuth client ID not configured for this build.');
+        return;
+      }
+      setBusy(provider);
+      try {
+        const { accessToken } = await connectEmail(
+          provider,
+          chromeIdentityDeps(provider, OAUTH_CLIENT_IDS[provider]),
+        );
+        token = accessToken;
+        setTokens((t) => ({ ...t, [provider]: accessToken }));
+      } catch (err) {
+        setConnError(err instanceof Error ? err.message : 'Could not re-scan');
+        return;
+      } finally {
+        setBusy(null);
+      }
+    }
+    await runInboxScan(provider, token, false);
   }
 
   async function handleDisconnect(provider: EmailProviderId) {
@@ -149,7 +196,19 @@ export function App() {
 
   if (scanning) {
     const account = connections[0]?.email;
-    return <ScanningScreen {...(account ? { account } : {})} />;
+    // Show the model pill only when a valid BYO key is configured (the scan uses
+    // it for enrichment); otherwise the scan is fully on-device/deterministic.
+    const aiOn = validateApiKey(settings.aiProvider, settings.apiKey).valid;
+    const modelLabel = aiOn
+      ? (findModel(settings.aiProvider, settings.aiModel)?.label ?? settings.aiModel)
+      : undefined;
+    return (
+      <ScanningScreen
+        days={settings.scanDays}
+        {...(account ? { account } : {})}
+        {...(modelLabel ? { modelLabel } : {})}
+      />
+    );
   }
 
   const heading = HEADINGS[tab];
@@ -170,11 +229,34 @@ export function App() {
         </div>
       )}
       <main className="no-scrollbar flex-1 overflow-y-auto px-4 py-4">
-        {tab === 'home' && <DashboardScreen data={data} now={now} />}
-        {tab === 'subs' && <SubscriptionsScreen subscriptions={data.subscriptions} now={now} />}
-        {tab === 'leaks' && <LeaksScreen subscriptions={data.subscriptions} now={now} />}
+        {tab === 'home' && (
+          <DashboardScreen
+            data={data}
+            now={now}
+            scanDays={settings.scanDays}
+            {...(!settings.demoMode && connections[0]
+              ? {
+                  onRescan: () => void handleRescan(connections[0]!.provider),
+                  rescanning: scanning || busy === connections[0].provider,
+                  lastScannedAt: scan?.scannedAt ?? null,
+                }
+              : {})}
+          />
+        )}
+        {tab === 'subs' && (
+          <SubscriptionsScreen
+            subscriptions={data.subscriptions}
+            now={now}
+            scanDays={settings.scanDays}
+          />
+        )}
+        {tab === 'leaks' && (
+          <LeaksScreen subscriptions={data.subscriptions} now={now} scanDays={settings.scanDays} />
+        )}
         {tab === 'coach' && (
           <CoachScreen
+            data={data}
+            now={now}
             provider={settings.aiProvider}
             model={settings.aiModel}
             apiKey={settings.apiKey}
@@ -191,8 +273,8 @@ export function App() {
               error={connError}
               onConnect={(p) => void handleConnect(p)}
               onDisconnect={(p) => void handleDisconnect(p)}
-              onRescan={(p) => handleRescan(p)}
-              canRescan={(p) => Boolean(tokens[p])}
+              onRescan={(p) => void handleRescan(p)}
+              canRescan={() => true}
               lastScanned={scan?.scannedAt ?? null}
               truncated={scan?.truncated ?? false}
             />

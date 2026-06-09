@@ -7,11 +7,16 @@
 export const MAX_SCAN_DAYS = 366;
 export const MIN_SCAN_DAYS = 1;
 
-/** Selectable presets shown in the UI. 366 is both the default and the ceiling. */
-export const SCAN_DAY_PRESETS = [90, 180, 366] as const;
+/** Selectable presets shown in the UI. 366 is the ceiling; 30 is the default. */
+export const SCAN_DAY_PRESETS = [30, 90, 180, 366] as const;
 export type ScanDayPreset = (typeof SCAN_DAY_PRESETS)[number];
 
-export const DEFAULT_SCAN_DAYS: ScanDayPreset = 366;
+/**
+ * Default window: 30 days. Most spending/subscription signal is recent, and a
+ * smaller window means the fastest, lightest scan. Users can widen to 90/180/366
+ * to catch yearly subscriptions and year-over-year price changes.
+ */
+export const DEFAULT_SCAN_DAYS: ScanDayPreset = 30;
 
 const MS_PER_DAY = 24 * 60 * 60 * 1000;
 

@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   PROVIDER_IDS,
   PROVIDERS,
+  cheapestModel,
   findModel,
   getProvider,
   isModelAllowedForPlan,
@@ -29,6 +30,12 @@ describe('providers registry', () => {
 
   it('should return undefined for an unknown model', () => {
     expect(findModel('anthropic', 'gpt-5')).toBeUndefined();
+  });
+
+  it('cheapestModel should return a free-tier model per provider', () => {
+    expect(cheapestModel('anthropic')).toBe('claude-haiku-4-5');
+    expect(cheapestModel('openai')).toBe('gpt-5-mini');
+    expect(cheapestModel('google')).toBe('gemini-2.5-flash');
   });
 
   it('getProvider should return the matching provider object', () => {

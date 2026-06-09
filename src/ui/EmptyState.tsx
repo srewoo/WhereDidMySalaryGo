@@ -25,11 +25,11 @@ export function EmptyState({
 }
 
 /** Progress affordance for pre-scan empty states, so they don't read as dead ends. */
-export function ScanningPill() {
+export function ScanningPill({ days = 30 }: { days?: number }) {
   return (
     <span className="inline-flex items-center gap-2 rounded-full bg-line px-3.5 py-2 text-[12px] font-medium text-ink-soft">
       <span className="h-2 w-2 animate-pulse rounded-full bg-brand" />
-      Scanning the last 366 days…
+      Scanning the last {days} days…
     </span>
   );
 }

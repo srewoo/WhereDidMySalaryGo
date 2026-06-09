@@ -57,33 +57,28 @@ describe('SettingsScreen — BYO key', () => {
   });
 });
 
-describe('SettingsScreen — plan gating', () => {
-  it('should lock premium models on the free plan', () => {
-    renderScreen({ plan: 'free' });
-    const opus = screen.getByRole('button', { name: /claude opus 4\.8/i });
-    expect(opus).toBeDisabled();
+describe('SettingsScreen — model selection', () => {
+  it('should not show a Plan toggle (billing not enabled)', () => {
+    renderScreen();
+    expect(screen.queryByRole('button', { name: /^premium$/i })).not.toBeInTheDocument();
+    expect(screen.queryByText(/^Plan$/)).not.toBeInTheDocument();
   });
 
-  it('should unlock premium models after switching to premium', () => {
-    renderScreen({ plan: 'free' });
-    fireEvent.click(screen.getByRole('button', { name: /^premium$/i }));
+  it('should let any model be selected (no lock)', () => {
+    renderScreen();
     const opus = screen.getByRole('button', { name: /claude opus 4\.8/i });
     expect(opus).not.toBeDisabled();
   });
 
-  it('should default the model to a free one when provider changes on free plan', () => {
-    const { onSave } = renderScreen({
-      plan: 'free',
-      aiProvider: 'anthropic',
-      aiModel: 'claude-haiku-4-5',
-    });
+  it('should reset the model to the new provider\'s first model on provider change', () => {
+    const { onSave } = renderScreen({ aiProvider: 'anthropic', aiModel: 'claude-haiku-4-5' });
     fireEvent.click(screen.getByRole('button', { name: /openai/i }));
     fireEvent.change(screen.getByLabelText('API key'), {
       target: { value: 'sk-proj-abcdef1234567890abcdef' },
     });
     fireEvent.click(screen.getByRole('button', { name: /save & re-scan/i }));
-    // gpt-5-mini is OpenAI's free-tier model
-    expect(onSave.mock.calls[0]![0]).toMatchObject({ aiProvider: 'openai', aiModel: 'gpt-5-mini' });
+    // OpenAI's first model is gpt-5.1
+    expect(onSave.mock.calls[0]![0]).toMatchObject({ aiProvider: 'openai', aiModel: 'gpt-5.1' });
   });
 });
 

@@ -5,7 +5,7 @@ describe('subscriptionSchema', () => {
   const base = {
     id: 'netflix',
     name: 'Netflix',
-    category: 'Entertainment',
+    category: 'Shopping',
     amount: 649,
     frequency: 'monthly',
     lastSeen: '2026-06-01',
@@ -52,19 +52,8 @@ describe('transactionSchema', () => {
 });
 
 describe('categorySchema', () => {
-  it('should accept all ten PRD categories', () => {
-    for (const c of [
-      'Food',
-      'Shopping',
-      'Travel',
-      'Entertainment',
-      'Software',
-      'Education',
-      'Utilities',
-      'Healthcare',
-      'Transportation',
-      'Housing',
-    ]) {
+  it('should accept all spend categories', () => {
+    for (const c of ['Food', 'Shopping', 'Electronics', 'Travel', 'Utility Bills', 'EMIs']) {
       expect(categorySchema.safeParse(c).success).toBe(true);
     }
   });

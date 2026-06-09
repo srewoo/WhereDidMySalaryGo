@@ -28,6 +28,20 @@ export interface ExtractedTransaction {
   readonly currency: string;
   readonly date: string;
   readonly kind: EmailKind;
+  /**
+   * True when this charge came from a bank/card debit-alert email (not a
+   * merchant receipt). Such an alert mirrors a real receipt for the same
+   * purchase, so dedup drops it when a receipt is present — but two genuinely
+   * distinct merchant receipts (both false) are never merged. Carried because
+   * the merchant name alone can't reveal the origin: an alert's merchant is
+   * pulled from "debited … at Amazon" and reads identically to the receipt's.
+   */
+  readonly viaBankAlert?: boolean;
+  /**
+   * Email subject + snippet, kept so the Category agent can read intent words
+   * (e.g. "EMI", "loan") that the sender-derived merchant name misses.
+   */
+  readonly description?: string;
 }
 
 /** A fully categorised expense transaction (Category agent output). */

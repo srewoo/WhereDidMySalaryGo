@@ -1,5 +1,5 @@
 import { annualCost, totalAnnualCost, totalMonthlyCost } from '../domain/money/subscriptions';
-import { detectPriceIncrease, daysSince, FORGOTTEN_THRESHOLD_DAYS } from '../domain/money/leaks';
+import { detectPriceIncrease, daysSince, forgottenThresholdFor } from '../domain/money/leaks';
 import { formatMoney, formatPercentDelta } from '../domain/money/currency';
 import type { Subscription } from '../domain/types';
 import { Avatar, Card, Pill, SectionTitle } from '../ui/atoms';
@@ -19,7 +19,7 @@ const BRAND_COLORS: Record<string, string> = {
 function badgeFor(sub: Subscription, now: Date) {
   const inc = detectPriceIncrease(sub);
   if (inc) return <Pill tone="red">↑ {formatPercentDelta(inc.increaseRatio)}</Pill>;
-  if (daysSince(sub.lastSeen, now) >= FORGOTTEN_THRESHOLD_DAYS)
+  if (daysSince(sub.lastSeen, now) >= forgottenThresholdFor(sub))
     return <Pill tone="gray">👻 unused</Pill>;
   return null;
 }
@@ -27,9 +27,11 @@ function badgeFor(sub: Subscription, now: Date) {
 export function SubscriptionsScreen({
   subscriptions,
   now,
+  scanDays = 30,
 }: {
   subscriptions: Subscription[];
   now: Date;
+  scanDays?: number;
 }) {
   if (subscriptions.length === 0) {
     return (
@@ -37,7 +39,7 @@ export function SubscriptionsScreen({
         icon="🔁"
         title="No subscriptions found — yet"
         body="As soon as a renewal or receipt lands in your inbox, it'll show up here with its real annual cost."
-        action={<ScanningPill />}
+        action={<ScanningPill days={scanDays} />}
       />
     );
   }
@@ -46,7 +48,7 @@ export function SubscriptionsScreen({
   const annual = totalAnnualCost(subscriptions);
   const sorted = [...subscriptions].sort((a, b) => annualCost(b) - annualCost(a));
   const unusedCount = subscriptions.filter(
-    (s) => daysSince(s.lastSeen, now) >= FORGOTTEN_THRESHOLD_DAYS,
+    (s) => daysSince(s.lastSeen, now) >= forgottenThresholdFor(s),
   ).length;
 
   return (
@@ -70,7 +72,7 @@ export function SubscriptionsScreen({
         <SectionTitle>Active · sorted by cost</SectionTitle>
         <Card>
           {sorted.map((sub, i) => {
-            const isUnused = daysSince(sub.lastSeen, now) >= FORGOTTEN_THRESHOLD_DAYS;
+            const isUnused = daysSince(sub.lastSeen, now) >= forgottenThresholdFor(sub);
             return (
               <div
                 key={sub.id}
@@ -83,11 +85,17 @@ export function SubscriptionsScreen({
                   <div className="flex items-center gap-1.5 text-[14px] font-semibold">
                     {sub.name} {badgeFor(sub, now)}
                   </div>
-                  <div className="mt-0.5 text-[11.5px] capitalize text-ink-faint">{sub.frequency}</div>
+                  <div className="mt-0.5 text-[11.5px] capitalize text-ink-faint">
+                    {sub.cadenceConfidence === 'assumed'
+                      ? `${sub.frequency} (assumed)`
+                      : sub.frequency}
+                  </div>
                 </div>
                 <div className="shrink-0 text-right">
                   <b className="text-[14px] tabular">{formatMoney(sub.amount)}</b>
                   <span className="block text-[10.5px] text-ink-faint tabular">
+                    {/* One charge ⇒ cadence is a guess; mark the annualised figure approximate. */}
+                    {sub.cadenceConfidence === 'assumed' ? '≈ ' : ''}
                     {formatMoney(annualCost(sub))}/yr
                   </span>
                 </div>

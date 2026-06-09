@@ -4,7 +4,15 @@ import type { Subscription } from '../domain/types';
 import { Avatar, Card, Pill, SectionTitle } from '../ui/atoms';
 import { EmptyState, ScanningPill } from '../ui/EmptyState';
 
-export function LeaksScreen({ subscriptions, now }: { subscriptions: Subscription[]; now: Date }) {
+export function LeaksScreen({
+  subscriptions,
+  now,
+  scanDays = 30,
+}: {
+  subscriptions: Subscription[];
+  now: Date;
+  scanDays?: number;
+}) {
   const report = analyzeLeaks(subscriptions, now);
 
   if (subscriptions.length === 0) {
@@ -13,7 +21,7 @@ export function LeaksScreen({ subscriptions, now }: { subscriptions: Subscriptio
         icon="🚨"
         title="No leaks to chase yet"
         body="Once your subscriptions are detected, we'll flag forgotten services, duplicates, and sneaky price hikes here."
-        action={<ScanningPill />}
+        action={<ScanningPill days={scanDays} />}
       />
     );
   }

@@ -51,10 +51,22 @@
     <h2>2. Email access is read-only</h2>
     <p>We request only read scopes — <code>gmail.readonly</code> for Google and <code>Mail.Read</code> for Microsoft. We cannot send, modify, or delete your email, and we never read messages older than 366 days.</p>
 
-    <h2>3. Your own AI key (BYO)</h2>
-    <p>AI insights run on an API key you provide. Requests go from your browser straight to your chosen provider (OpenAI, Google, or Anthropic). We do not proxy, log, or store your key off-device, and the contents you send are subject to that provider's privacy terms.</p>
+    <h2>3. Your own AI key (BYO) &amp; third-party AI providers</h2>
+    <p>AI insights are optional and run on an API key you provide. When you enable the AI Coach, short summaries derived from your receipt emails are sent from your browser directly to the AI provider you choose — <b>OpenAI, Google (Gemini), or Anthropic</b> — using your own key. We do not proxy, log, or store your key off-device. Data sent to that provider is governed by that provider's privacy terms. If you never add a key, no email-derived data is sent to any AI provider.</p>
 
-    <h2>4. What we never do</h2>
+    <h2>4. Google API Services — Limited Use disclosure</h2>
+    <p>Where Did My Salary Go!!'s use and transfer of information received from Google APIs adheres to the
+      <a href="https://developers.google.com/terms/api-services-user-data-policy" target="_blank" rel="noreferrer">Google API Services User Data Policy</a>,
+      including the <b>Limited Use</b> requirements. Specifically:</p>
+    <ul>
+      <li>We access Gmail data only via the read-only <code>gmail.readonly</code> scope, solely to detect receipts, invoices, and subscription emails and present spending insights to you.</li>
+      <li>We do <b>not</b> transfer Gmail data to others except (a) to the AI provider you explicitly configure, at your direction, to generate insights; (b) as needed for security or to comply with law.</li>
+      <li>We do <b>not</b> use Gmail data for advertising, and we do <b>not</b> allow humans to read it, except with your consent for support, for security, or where required by law.</li>
+      <li>We do not use Gmail data to train generalized/non-personalized AI models.</li>
+    </ul>
+    <p>Microsoft Graph data accessed via the read-only <code>Mail.Read</code> scope is handled under the same principles.</p>
+
+    <h2>5. What we never do</h2>
     <ul>
       <li>We never store your passwords.</li>
       <li>We never sell or share your data.</li>
@@ -62,17 +74,17 @@
       <li>We never cancel subscriptions on your behalf.</li>
     </ul>
 
-    <h2>5. Your controls</h2>
+    <h2>6. Your controls</h2>
     <ul>
       <li><b>Disconnect</b> any inbox at any time from Settings.</li>
       <li><b>Delete all data</b> by removing the extension — local storage is cleared with it.</li>
       <li><b>Revoke access</b> from your Google or Microsoft account security settings.</li>
     </ul>
 
-    <h2>6. Security</h2>
+    <h2>7. Security</h2>
     <p>Data in transit uses HTTPS. Stored data lives in the browser's per-device extension storage. A future release will add WebCrypto envelope encryption for the stored API key.</p>
 
-    <h2>7. Contact</h2>
+    <h2>8. Contact</h2>
     <p>Questions? See the <a href="help.html">Help page</a> or contact the project maintainers via the repository.</p>
   </main>
 

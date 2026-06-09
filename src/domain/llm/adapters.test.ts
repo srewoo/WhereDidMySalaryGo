@@ -20,8 +20,14 @@ describe('OpenAI adapter', () => {
     expect((init.headers as Record<string, string>).authorization).toBe('Bearer sk-x');
     const body = bodyOf(init);
     expect(body.model).toBe('gpt-5');
-    expect(body.max_tokens).toBe(100);
+    expect(body.max_completion_tokens).toBe(100);
+    expect(body.max_tokens).toBeUndefined();
     expect((body.messages as unknown[]).length).toBe(2);
+  });
+
+  it('should omit temperature for reasoning models (gpt-5 family)', () => {
+    const { init } = ADAPTERS.openai.buildRequest('sk-x', 'gpt-5-mini', messages, {});
+    expect(bodyOf(init).temperature).toBeUndefined();
   });
 
   it('should parse content from choices[0].message.content', () => {

@@ -50,4 +50,43 @@ describe('discoverFinancialEmails', () => {
     ]);
     expect(out.every((e) => e.kind !== 'income')).toBe(true);
   });
+
+  it('should treat a bank credit alert (no "salary" word) as income', () => {
+    const out = discoverFinancialEmails([
+      email({
+        id: 'c',
+        subject: 'Transaction alert',
+        from: 'alerts@hdfcbank.net',
+        snippet: 'Your account has been credited with INR 1,00,000',
+      }),
+    ]);
+    expect(out).toHaveLength(1);
+    expect(out[0]!.kind).toBe('income');
+    expect(out[0]!.signal).toBe('credit-alert');
+  });
+
+  it('should treat a bank debit alert as expense', () => {
+    const out = discoverFinancialEmails([
+      email({
+        id: 'd',
+        subject: 'Transaction alert',
+        from: 'alerts@hdfcbank.net',
+        snippet: 'INR 450 has been debited from your account at Swiggy',
+      }),
+    ]);
+    expect(out).toHaveLength(1);
+    expect(out[0]!.kind).toBe('expense');
+  });
+
+  it('should not call a cashback credit income', () => {
+    const out = discoverFinancialEmails([
+      email({
+        id: 'cb',
+        subject: 'You earned cashback',
+        from: 'no-reply@cred.club',
+        snippet: '₹50 cashback credited to your account',
+      }),
+    ]);
+    expect(out.every((e) => e.kind !== 'income')).toBe(true);
+  });
 });

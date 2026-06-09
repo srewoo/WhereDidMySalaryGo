@@ -7,7 +7,7 @@ function txn(over: Partial<CategorizedTransaction>): CategorizedTransaction {
     id: 'e',
     emailId: 'e',
     merchant: 'Netflix',
-    category: 'Entertainment',
+    category: 'Shopping',
     amount: 649,
     currency: 'INR',
     date: '2026-06-01',
@@ -39,6 +39,19 @@ describe('detectSubscriptions', () => {
     expect(subs[0]!.frequency).toBe('monthly');
   });
 
+  it('should mark a single-charge known sub as ASSUMED cadence (not measured)', () => {
+    const subs = detectSubscriptions([txn({ merchant: 'Spotify' })]);
+    expect(subs[0]!.cadenceConfidence).toBe('assumed');
+  });
+
+  it('should mark a cadence MEASURED from two real charges', () => {
+    const subs = detectSubscriptions([
+      txn({ id: 'a', date: '2026-05-01' }),
+      txn({ id: 'b', date: '2026-06-01' }),
+    ]);
+    expect(subs[0]!.cadenceConfidence).toBe('measured');
+  });
+
   it('should not treat an unknown single one-off charge as a subscription', () => {
     expect(detectSubscriptions([txn({ merchant: 'Random Cafe' })])).toHaveLength(0);
   });
@@ -62,7 +75,7 @@ describe('detectSubscriptions', () => {
   });
 
   it('should tag cloud-storage services with a service group for dedup', () => {
-    const subs = detectSubscriptions([txn({ merchant: 'Google One', category: 'Software' })]);
+    const subs = detectSubscriptions([txn({ merchant: 'Google One', category: 'Electronics' })]);
     expect(subs[0]!.serviceGroup).toBe('cloud-storage');
   });
 

@@ -3,11 +3,21 @@
   "name": "Where Did My Salary Go!!",
   "version": "1.0.0",
   "description": "AI personal-finance assistant — finds subscriptions, money leaks, and where your salary goes. Read-only email, your own LLM key.",
+  "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAqLHhM/qu/4fqqP3IVqauehdTfd25Uj9XfB0ssweavNA+3H8vPgX/QiGAesMfR5+RGqDWRfr2E1pRjGVpg6J7aHBnVkEuGKfkyFoKayNE/atMjgy/gwDR12h7ToisUdK4mj4/adpiNLHCiStIyOaWenQ0XCguyrSea9LVL9akKjFi4A6qsXkYWMJ07pN5kWDie40oumE+OuNzFrQFLH6zLkbH0QzUunz6xoRf9oCMi3cvbTq0MkWGi78RFJpmvPv1x4mNLXPhUyvZZkNin2X8/tgjf6nbUsSxT96494VTdZpMnYoorhtuSgoFNW7FieTpU9QhG8iSOsU22/9J6Oh7HwIDAQAB",
   "permissions": ["sidePanel", "storage", "identity"],
+  "oauth2": {
+    "client_id": "1065220387833-knpt438rr4k99jb52q517lkf88nvtutg.apps.googleusercontent.com",
+    "scopes": [
+      "https://www.googleapis.com/auth/gmail.readonly",
+      "openid",
+      "email"
+    ]
+  },
   "host_permissions": [
     "https://api.openai.com/*",
     "https://api.anthropic.com/*",
     "https://generativelanguage.googleapis.com/*",
+    "https://gmail.googleapis.com/*",
     "https://oauth2.googleapis.com/*",
     "https://openidconnect.googleapis.com/*",
     "https://graph.microsoft.com/*",

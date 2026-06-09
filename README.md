@@ -2,7 +2,7 @@
 
 AI personal-finance assistant. Reads receipt/subscription emails **read-only**, finds
 subscriptions, money leaks, and where your salary goes. **Bring your own LLM key**
-(OpenAI / Google / Anthropic). Scans only the **last 366 days** of mail.
+(OpenAI / Google / Anthropic). Scans the **last 30 days** of mail by default (configurable: 30 / 90 / 180 / 366).
 
 ## Stack
 
@@ -79,24 +79,53 @@ user's email token and LLM key never leave the device, per the privacy promise):
    renewals, salary credits) by sender/keyword heuristics.
 2. **Merchant** (`merchantAgent.ts`) — extract merchant + amount + currency + date;
    ignores promo/refund/reversal amounts.
-3. **Category** (`categoryAgent.ts`) — map each charge to one of the 10 PRD categories.
+3. **Category** (`categoryAgent.ts`) — map each charge to a spend category (Food, Shopping,
+   Electronics, Travel, Utility Bills, EMIs, Rent, Insurance, Healthcare, Education,
+   Entertainment) with an explicit **Other** catch-all; whole-word matching.
 4. **Subscription** (`subscriptionAgent.ts`) — infer monthly/quarterly/yearly cadence;
-   high-churn categories need ≥3 charges to avoid false positives.
+   high-churn categories need ≥3 charges to avoid false positives. A single-charge known
+   service is tagged `cadenceConfidence: 'assumed'` and kept out of savings figures.
 5. **Money Leak** (`leakAgent.ts`) — reuses `analyzeLeaks` (forgotten/duplicate/price-hike).
 6. **Insight** (`insightAgent.ts`) — deterministic monthly report; the natural-language
    narrative is the AI Coach (BYO key).
 
-`services/scanService.ts` fetches the inbox (within the 366-day window) via
-`integrations/email/source.ts` (Gmail list+get / Graph) and runs the pipeline. Results
-persist in `chrome.storage.local` (`storage/scanStore.ts`) so reopening shows the last scan;
-a fresh connect triggers a scan and shows `ScanningScreen`.
+`services/scanService.ts` fetches the inbox (within the scan window) via
+`integrations/email/source.ts` (Gmail list+get / Graph) and runs the pipeline. Gmail is
+**pre-filtered server-side** to financial mail (`buildGmailQuery`) so a scan downloads only
+likely-relevant messages across the whole window, not the latest N of the entire inbox;
+per-message detail fetches run with **bounded concurrency + retry**. Results persist in
+`chrome.storage.local` (`storage/scanStore.ts`) so reopening shows the last scan; a fresh
+connect triggers a scan and shows `ScanningScreen`.
 
-**Pipeline limitations (v1, tracked):**
-- Single-currency totals — the dominant currency is used; other currencies are excluded
-  from sums (no FX conversion).
-- Monthly figures are the current calendar month; cadence detection uses the full window.
-- Email fetch is capped per scan (default 100, no pagination yet).
-- Merchant grouping is sender-derived, not eTLD+1 — shared-sender domains can merge.
+Duplicate transactions (a merchant receipt **and** the bank's debit alert for the same
+purchase) are collapsed by `dedupeTransactions` (kind + currency + amount + date), keeping the
+richer non-bank merchant — bank alerts have their real merchant pulled from the body ("debited
+… at Swiggy") and carry a `viaBankAlert` origin flag so the alert mirror is dropped **without
+merging two genuinely distinct same-amount, same-day receipts**.
+
+**Accuracy guarantees (tested):**
+- **Single-charge known subscriptions** get an *assumed* monthly cadence
+  (`cadenceConfidence: 'assumed'`). They are listed (UI shows "monthly (assumed)" + an `≈` on
+  the annual figure) but **excluded from the leak score and potential-savings**, so a yearly
+  plan seen once can't inflate the headline by up to 12×.
+- **Amounts are read from the full decoded email body** (Gmail `format=full` MIME walk / Graph
+  `body`, HTML stripped, up to 20k chars), not just the subject + snippet — bank/salary figures
+  usually sit below the fold. The snippet is only a fallback for body-less mail.
+- **Report month is the latest month that actually has income** (it falls back from an
+  income-less current month), so an early-in-the-month scan doesn't compute a savings rate
+  against a near-empty month. With no salary seen, the rate is `null` (UI: "savings rate
+  unavailable") rather than a misleading 0%.
+- **Whole-word category matching** + an explicit **Other** catch-all: unknown merchants are no
+  longer dumped into Shopping, and "premium"/"storage" no longer mis-read as EMIs/Shopping.
+- **Over-cap expenses** are excluded from totals but their **count is surfaced**
+  (`excludedLargeExpenseCount`), never silently dropped.
+
+**Pipeline limitations (tracked):**
+- Single-currency totals — the dominant currency is used; transactions in other currencies are
+  excluded from sums (no FX), but each currency's spend/income is surfaced via
+  `currencyBreakdown` (not silent).
+- Subscription cadence detection uses the full window; cash figures are a single report month.
+- Re-scans refetch the window (no incremental/delta sync yet — needs transaction persistence).
 
 ### Read-only email connect (`domain/auth/`, `integrations/identity.ts`)
 

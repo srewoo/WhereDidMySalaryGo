@@ -2,7 +2,12 @@ import type { EmailProviderId } from '../domain/auth/providers';
 import { scanSince } from '../domain/scan/scanWindow';
 import { assembleScanResult, type ScanResult } from '../domain/agents/pipeline';
 import { discoverFinancialEmails } from '../domain/agents/discoveryAgent';
-import { extractTransactions } from '../domain/agents/merchantAgent';
+import {
+  chargeVerdict,
+  extractTransactionsWithStats,
+  guardHead,
+  passesChargeGuards,
+} from '../domain/agents/merchantAgent';
 import type { Enricher } from '../domain/agents/enrichAgent';
 import { createEmailSource } from '../integrations/email/source';
 
@@ -43,18 +48,37 @@ export async function runScan(params: ScanParams): Promise<ScanOutcome> {
   const { emails, truncated } = await source.fetchEmails(since, params.limit ?? DEFAULT_LIMIT);
 
   // Agent 1 (Discovery) — keep only financial emails. Everything downstream,
-  // including any LLM enrichment, sees only this filtered subset.
+  // including any LLM extraction, sees only this filtered subset.
   const candidates = discoverFinancialEmails(emails);
-  const extracted = extractTransactions(candidates);
+  const { transactions: extracted, stats } = extractTransactionsWithStats(candidates);
+  // Track over-cap expenses by email id (a set, so the deterministic and LLM
+  // paths can both contribute the same email without double-counting).
+  const oversize = new Set(stats.oversizeExpenseIds);
 
   let all = extracted;
   if (params.enrich) {
-    const parsedIds = new Set(extracted.map((t) => t.emailId));
-    const unparsed = candidates.filter((c) => !parsedIds.has(c.id));
-    const enriched = await params.enrich(unparsed);
-    all = [...extracted, ...enriched];
+    // LLM-first: extract for ALL financial emails (more accurate than regex on
+    // statements/limits). Deterministic results fill any the model didn't cover.
+    const llm = await params.enrich(candidates);
+    // The deterministic guards (statement/limit/promo/refund + outlier cap) must
+    // still apply to LLM output — the model is asked to skip these, but it can't
+    // be the only safeguard or a statement balance would corrupt the totals.
+    const byHead = new Map(candidates.map((c) => [c.id, guardHead(c.subject, c.snippet)]));
+    const guardedLlm = llm.filter((t) =>
+      passesChargeGuards(byHead.get(t.emailId) ?? '', t.amount, t.kind),
+    );
+    // Count any LLM-extracted charge the over-cap guard excluded, so a big-ticket
+    // expense the model read is surfaced rather than silently dropped.
+    for (const t of llm) {
+      if (chargeVerdict(byHead.get(t.emailId) ?? '', t.amount, t.kind) === 'oversize-expense') {
+        oversize.add(t.emailId);
+      }
+    }
+    // Deterministic results fill any email the (guarded) model output didn't cover.
+    const covered = new Set(guardedLlm.map((t) => t.emailId));
+    all = [...guardedLlm, ...extracted.filter((t) => !covered.has(t.emailId))];
   }
 
-  const result = assembleScanResult(all, params.now);
+  const result = assembleScanResult(all, params.now, { oversizeExpenseIds: [...oversize] });
   return { ...result, truncated, scannedCount: emails.length };
 }

@@ -1,5 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import {
+  answerQuestion,
+  buildAnswerMessages,
   buildInsightMessages,
   generateInsights,
   parseInsights,
@@ -64,5 +66,35 @@ describe('generateInsights', () => {
   it('should throw when the model returns nothing usable', async () => {
     const client = fakeClient('   ');
     await expect(generateInsights(client, ctx)).rejects.toThrow();
+  });
+});
+
+describe('buildAnswerMessages', () => {
+  it('should ground the question in the data-only summary', () => {
+    const msgs = buildAnswerMessages(ctx, '  Where can I cut ₹5,000?  ');
+    expect(msgs[0]!.role).toBe('system');
+    expect(msgs[0]!.content).toMatch(/never invent numbers/i);
+    expect(msgs[1]!.content).toContain('Active subscriptions: 14');
+    expect(msgs[1]!.content).toContain('Question: Where can I cut ₹5,000?');
+  });
+});
+
+describe('answerQuestion', () => {
+  function fakeClient(reply: string): LlmClient {
+    return {
+      complete: vi.fn().mockResolvedValue(reply),
+      verifyKey: vi.fn().mockResolvedValue({ ok: true }),
+    };
+  }
+
+  it('should return the trimmed answer text', async () => {
+    const client = fakeClient('  Cancel Audible and Dropbox to free ₹3,600/yr.  ');
+    expect(await answerQuestion(client, ctx, 'Where can I cut?')).toBe(
+      'Cancel Audible and Dropbox to free ₹3,600/yr.',
+    );
+  });
+
+  it('should throw when the model returns nothing', async () => {
+    await expect(answerQuestion(fakeClient('   '), ctx, 'x')).rejects.toThrow();
   });
 });

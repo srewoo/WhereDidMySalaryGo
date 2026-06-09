@@ -10,6 +10,13 @@ import {
 
 const NOW = new Date('2026-06-08T12:00:00Z');
 
+describe('DEFAULT_SCAN_DAYS', () => {
+  it('should default to a fast 30-day window (366 remains the ceiling)', () => {
+    expect(DEFAULT_SCAN_DAYS).toBe(30);
+    expect(MAX_SCAN_DAYS).toBe(366);
+  });
+});
+
 describe('clampScanDays', () => {
   it('should cap anything above the 366-day ceiling', () => {
     expect(clampScanDays(1000)).toBe(MAX_SCAN_DAYS);

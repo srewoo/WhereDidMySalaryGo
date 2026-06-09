@@ -16,6 +16,7 @@ function fakeFetch(email = 'me@gmail.com'): typeof fetch {
   }) as unknown as typeof fetch;
 }
 
+/** Microsoft deps: code + PKCE via launchWebAuthFlow. */
 function deps(overrides: Partial<IdentityDeps> = {}): IdentityDeps {
   return {
     clientId: 'client-123',
@@ -32,15 +33,46 @@ function deps(overrides: Partial<IdentityDeps> = {}): IdentityDeps {
   };
 }
 
-describe('connectEmail', () => {
-  it('should complete the PKCE flow and return a connection + access token', async () => {
-    const { connection, accessToken } = await connectEmail('google', deps());
+/** Google deps: token straight from getAuthToken. */
+function googleDeps(overrides: Partial<IdentityDeps> = {}): IdentityDeps {
+  return {
+    getAuthToken: () => Promise.resolve('goog-token'),
+    fetchImpl: fakeFetch(),
+    now: () => new Date('2026-06-08T00:00:00Z'),
+    ...overrides,
+  };
+}
+
+describe('connectEmail — Google (getAuthToken)', () => {
+  it('should use the token from getAuthToken and read the account email', async () => {
+    const { connection, accessToken } = await connectEmail('google', googleDeps());
     expect(connection).toEqual({
       provider: 'google',
       email: 'me@gmail.com',
       connectedAt: '2026-06-08',
       scopes: ['https://www.googleapis.com/auth/gmail.readonly', 'openid', 'email'],
     });
+    expect(accessToken).toBe('goog-token');
+  });
+
+  it('should not call launchWebAuthFlow for Google', async () => {
+    const launchWebAuthFlow = vi.fn();
+    await connectEmail('google', googleDeps({ launchWebAuthFlow }));
+    expect(launchWebAuthFlow).not.toHaveBeenCalled();
+  });
+
+  it('should throw when getAuthToken is unavailable', async () => {
+    const noToken = googleDeps();
+    delete (noToken as { getAuthToken?: unknown }).getAuthToken;
+    await expect(connectEmail('google', noToken)).rejects.toBeInstanceOf(ConnectError);
+  });
+});
+
+describe('connectEmail — Microsoft (code + PKCE)', () => {
+  it('should complete the PKCE flow and return a connection + access token', async () => {
+    const { connection, accessToken } = await connectEmail('microsoft', deps());
+    expect(connection.provider).toBe('microsoft');
+    expect(connection.email).toBe('me@gmail.com');
     expect(accessToken).toBe('at-123');
   });
 
@@ -57,7 +89,7 @@ describe('connectEmail', () => {
     const d = deps({
       launchWebAuthFlow: () => Promise.resolve('https://ext.chromiumapp.org/?error=access_denied'),
     });
-    await expect(connectEmail('google', d)).rejects.toBeInstanceOf(ConnectError);
+    await expect(connectEmail('microsoft', d)).rejects.toBeInstanceOf(ConnectError);
   });
 
   it('should reject a state mismatch (CSRF guard)', async () => {
@@ -65,11 +97,11 @@ describe('connectEmail', () => {
       launchWebAuthFlow: () =>
         Promise.resolve('https://ext.chromiumapp.org/?code=AUTH&state=WRONG'),
     });
-    await expect(connectEmail('google', d)).rejects.toThrow(/state mismatch/i);
+    await expect(connectEmail('microsoft', d)).rejects.toThrow(/state mismatch/i);
   });
 
   it('should throw when the token response has no access_token', async () => {
     const fetchImpl = vi.fn(() => Promise.resolve(jsonRes({}))) as unknown as typeof fetch;
-    await expect(connectEmail('google', deps({ fetchImpl }))).rejects.toThrow(/access token/i);
+    await expect(connectEmail('microsoft', deps({ fetchImpl }))).rejects.toThrow(/access token/i);
   });
 });

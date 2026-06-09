@@ -13,6 +13,12 @@ export interface LlmModel {
   readonly label: string;
   readonly tier: ModelTier;
   readonly note: string;
+  /**
+   * "Thinking"/reasoning model. These reject a custom temperature (only the
+   * provider default is allowed) and, for OpenAI, require `max_completion_tokens`
+   * instead of `max_tokens`. Adapters honour this flag.
+   */
+  readonly reasoning?: boolean;
 }
 
 export interface LlmProvider {
@@ -61,9 +67,9 @@ export const PROVIDERS: Readonly<Record<LlmProviderId, LlmProvider>> = {
     keyPattern: /^sk-(proj-)?[A-Za-z0-9_-]{20,}$/,
     consoleUrl: 'https://platform.openai.com/api-keys',
     models: [
-      { id: 'gpt-5.1', label: 'GPT-5.1', tier: 'premium', note: 'Latest flagship' },
-      { id: 'gpt-5', label: 'GPT-5', tier: 'premium', note: 'High quality' },
-      { id: 'gpt-5-mini', label: 'GPT-5 mini', tier: 'free', note: 'Fast · low cost' },
+      { id: 'gpt-5.1', label: 'GPT-5.1', tier: 'premium', note: 'Latest flagship', reasoning: true },
+      { id: 'gpt-5', label: 'GPT-5', tier: 'premium', note: 'High quality', reasoning: true },
+      { id: 'gpt-5-mini', label: 'GPT-5 mini', tier: 'free', note: 'Fast · low cost', reasoning: true },
     ],
   },
   google: {
@@ -91,6 +97,16 @@ export function listModels(id: LlmProviderId): readonly LlmModel[] {
 
 export function findModel(providerId: LlmProviderId, modelId: string): LlmModel | undefined {
   return PROVIDERS[providerId].models.find((m) => m.id === modelId);
+}
+
+/**
+ * Cheapest model for a provider — used for high-volume, simple work like
+ * transaction extraction (the AI Coach narrative still uses the user's choice).
+ */
+export function cheapestModel(providerId: LlmProviderId): string {
+  const models = PROVIDERS[providerId].models;
+  const free = models.find((m) => m.tier === 'free');
+  return (free ?? models[models.length - 1] ?? models[0])!.id;
 }
 
 /** Models a given plan may select. Premium → all; Free → free-tier only. */

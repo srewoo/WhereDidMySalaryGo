@@ -5,7 +5,7 @@ export function makeSub(overrides: Partial<Subscription> = {}): Subscription {
   return {
     id: 'sub-1',
     name: 'Netflix',
-    category: 'Entertainment',
+    category: 'Shopping',
     amount: 649,
     currency: 'INR',
     frequency: 'monthly',

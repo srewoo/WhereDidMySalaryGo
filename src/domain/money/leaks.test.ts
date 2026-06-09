@@ -42,6 +42,29 @@ describe('findForgotten', () => {
     expect(findForgotten(subs, NOW, 30)).toHaveLength(1);
     expect(findForgotten(subs, NOW, 90)).toHaveLength(0);
   });
+
+  it('should NOT flag a yearly subscription billed a few months ago', () => {
+    // 4 months since last charge is normal for a yearly plan — not forgotten.
+    const subs = [makeSub({ id: 'prime', frequency: 'yearly', lastSeen: '2026-02-01' })];
+    expect(findForgotten(subs, NOW)).toHaveLength(0);
+  });
+
+  it('should NOT flag a quarterly subscription within its cycle', () => {
+    // ~98 days since last charge: a quarterly bill is roughly every 91 days, so
+    // this is healthy. A flat 90-day rule would wrongly flag it.
+    const subs = [makeSub({ id: 'q', frequency: 'quarterly', lastSeen: '2026-03-02' })];
+    expect(findForgotten(subs, NOW)).toHaveLength(0);
+  });
+
+  it('should flag a yearly subscription unseen well beyond its cycle', () => {
+    const subs = [makeSub({ id: 'old', frequency: 'yearly', lastSeen: '2024-01-01' })];
+    expect(findForgotten(subs, NOW)).toHaveLength(1);
+  });
+
+  it('should still flag a monthly subscription past the baseline', () => {
+    const subs = [makeSub({ frequency: 'monthly', lastSeen: '2026-02-01' })]; // ~127 days
+    expect(findForgotten(subs, NOW)).toHaveLength(1);
+  });
 });
 
 describe('findDuplicates', () => {

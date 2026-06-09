@@ -93,7 +93,7 @@ export function WelcomeScreen({
           Explore with sample data
         </button>
         <p className="mt-1 text-center text-[11px] leading-relaxed text-[#8595ad]">
-          🔒 Read-only · last 366 days only · never stores passwords or sends email.
+          🔒 Read-only · last 30 days (up to 366) · never stores passwords or sends email.
           <br />
           By continuing you agree to the{' '}
           <a href="privacy-policy.html" target="_blank" rel="noreferrer" className="underline">

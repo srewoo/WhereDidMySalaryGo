@@ -3,15 +3,22 @@ import { buildAuthorizeUrl, isStateValid, parseRedirectParams } from '../domain/
 import { challengeFromVerifier, createCodeVerifier, createState } from '../domain/auth/pkce';
 import type { EmailConnection } from '../storage/connections';
 
-/** Everything the connect flow needs, injected so it is fully testable. */
+/**
+ * Everything the connect flow needs, injected so it is fully testable.
+ * Two flows are supported:
+ *  - Google  → chrome.identity.getAuthToken (the Chrome-Extension OAuth client).
+ *  - Outlook → launchWebAuthFlow + authorization-code + PKCE (Azure SPA client).
+ */
 export interface IdentityDeps {
-  clientId: string;
-  redirectUri: string;
-  /** Launches the interactive auth window and resolves with the redirect URL. */
-  launchWebAuthFlow: (authUrl: string) => Promise<string>;
   fetchImpl: typeof fetch;
-  crypto: Crypto;
   now: () => Date;
+  // Token flow (Google):
+  getAuthToken?: () => Promise<string>;
+  // Code + PKCE flow (Microsoft):
+  clientId?: string;
+  redirectUri?: string;
+  crypto?: Crypto;
+  launchWebAuthFlow?: (authUrl: string) => Promise<string>;
 }
 
 export class ConnectError extends Error {
@@ -29,8 +36,8 @@ async function exchangeCode(
   const body = new URLSearchParams({
     grant_type: 'authorization_code',
     code: args.code,
-    redirect_uri: args.deps.redirectUri,
-    client_id: args.deps.clientId,
+    redirect_uri: args.deps.redirectUri ?? '',
+    client_id: args.deps.clientId ?? '',
     code_verifier: args.verifier,
   });
   const res = await args.deps.fetchImpl(cfg.tokenUrl, {
@@ -80,6 +87,32 @@ export async function connectEmail(
   deps: IdentityDeps,
 ): Promise<ConnectResult> {
   const cfg = EMAIL_PROVIDERS[provider];
+  const accessToken =
+    provider === 'google' ? await googleToken(deps) : await microsoftToken(provider, deps);
+  const email = await fetchEmail(provider, accessToken, deps);
+
+  return {
+    connection: {
+      provider,
+      email,
+      connectedAt: deps.now().toISOString().slice(0, 10),
+      scopes: [...cfg.scopes],
+    },
+    accessToken,
+  };
+}
+
+/** Google: token comes straight from chrome.identity.getAuthToken. */
+async function googleToken(deps: IdentityDeps): Promise<string> {
+  if (!deps.getAuthToken) throw new ConnectError('Google sign-in is unavailable');
+  return deps.getAuthToken();
+}
+
+/** Microsoft: authorization-code + PKCE via launchWebAuthFlow. */
+async function microsoftToken(provider: EmailProviderId, deps: IdentityDeps): Promise<string> {
+  if (!deps.crypto || !deps.launchWebAuthFlow || !deps.clientId || !deps.redirectUri) {
+    throw new ConnectError('OAuth is not configured');
+  }
   const verifier = createCodeVerifier(deps.crypto);
   const challenge = await challengeFromVerifier(verifier, deps.crypto);
   const state = createState(deps.crypto);
@@ -97,25 +130,31 @@ export async function connectEmail(
   if (!isStateValid(state, parsed.state)) throw new ConnectError('State mismatch — aborted');
   if (!parsed.code) throw new ConnectError('No authorization code returned');
 
-  const accessToken = await exchangeCode(provider, { code: parsed.code, verifier, deps });
-  const email = await fetchEmail(provider, accessToken, deps);
-
-  return {
-    connection: {
-      provider,
-      email,
-      connectedAt: deps.now().toISOString().slice(0, 10),
-      scopes: [...cfg.scopes],
-    },
-    accessToken,
-  };
+  return exchangeCode(provider, { code: parsed.code, verifier, deps });
 }
 
 /** Default deps backed by the real chrome.identity API. */
-export function chromeIdentityDeps(_provider: EmailProviderId, clientId: string): IdentityDeps {
+export function chromeIdentityDeps(provider: EmailProviderId, clientId: string): IdentityDeps {
+  // Bind fetch to globalThis — a bare `fetch` reference throws "Illegal invocation".
+  const base = { fetchImpl: globalThis.fetch.bind(globalThis), now: () => new Date() };
+  if (provider === 'google') {
+    return {
+      ...base,
+      getAuthToken: () =>
+        new Promise<string>((resolve, reject) => {
+          chrome.identity.getAuthToken({ interactive: true }, (token) => {
+            const err = chrome.runtime.lastError;
+            if (err || !token) reject(new ConnectError(err?.message ?? 'Google sign-in cancelled'));
+            else resolve(token);
+          });
+        }),
+    };
+  }
   return {
+    ...base,
     clientId,
     redirectUri: chrome.identity.getRedirectURL(),
+    crypto: globalThis.crypto,
     launchWebAuthFlow: (url) =>
       new Promise((resolve, reject) => {
         chrome.identity.launchWebAuthFlow({ url, interactive: true }, (redirect) => {
@@ -124,8 +163,5 @@ export function chromeIdentityDeps(_provider: EmailProviderId, clientId: string)
           else resolve(redirect);
         });
       }),
-    fetchImpl: fetch,
-    crypto: globalThis.crypto,
-    now: () => new Date(),
   };
 }

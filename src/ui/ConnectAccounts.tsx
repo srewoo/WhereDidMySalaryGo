@@ -54,7 +54,7 @@ export function ConnectAccounts({
               <div className="min-w-0 flex-1">
                 <div className="text-[13.5px] font-semibold">{EMAIL_PROVIDERS[id].label}</div>
                 <div className="truncate text-[11.5px] text-ink-faint">
-                  {conn ? conn.email : 'Read-only · last 366 days'}
+                  {conn ? conn.email : 'Read-only · last 30 days'}
                 </div>
               </div>
               {conn ? (

@@ -1,5 +1,4 @@
 import { analyzeLeaks } from '../domain/money/analyze';
-import { totalMonthlyCost } from '../domain/money/subscriptions';
 import { formatMoney, formatPercentDelta } from '../domain/money/currency';
 import { hasFinancialData, type AppData } from '../data/appData';
 import { Bar, Card, SectionTitle } from '../ui/atoms';
@@ -7,21 +6,53 @@ import { EmptyState, ScanningPill } from '../ui/EmptyState';
 
 const CAT_COLORS = ['#ff9f1c', '#3b82f6', '#6c5ce7'];
 
-export function DashboardScreen({ data, now }: { data: AppData; now: Date }) {
+export function DashboardScreen({
+  data,
+  now,
+  scanDays = 30,
+  onRescan,
+  rescanning = false,
+  lastScannedAt = null,
+}: {
+  data: AppData;
+  now: Date;
+  scanDays?: number;
+  /** When provided (real connected inbox), shows a "Re-scan" control. */
+  onRescan?: () => void;
+  rescanning?: boolean;
+  lastScannedAt?: string | null;
+}) {
+  const rescan = onRescan ? (
+    <RescanBar onRescan={onRescan} rescanning={rescanning} lastScannedAt={lastScannedAt} />
+  ) : null;
+
   if (!hasFinancialData(data)) {
     return (
-      <EmptyState
-        icon="📊"
-        title="No spending yet"
-        body="We're digging through your receipts right now. Your salary-vs-spending breakdown lands here the moment we're done."
-        action={<ScanningPill />}
-      />
+      <div className="space-y-3.5">
+        {rescan}
+        <EmptyState
+          icon="📊"
+          title="No spending yet"
+          body="We're digging through your receipts right now. Your salary-vs-spending breakdown lands here the moment we're done."
+          action={<ScanningPill days={scanDays} />}
+        />
+      </div>
     );
   }
 
-  const subsMonthly = Math.round(totalMonthlyCost(data.subscriptions));
-  const saved = data.income - data.spend;
-  const savingsRate = data.income > 0 ? Math.round((saved / data.income) * 100) : 0;
+  // Format every figure in the scan's reported currency.
+  const money = (n: number): string => formatMoney(n, data.currency);
+  // This-month subscription spend, on the SAME calendar-month basis as `spend`
+  // and `income` — not a normalized annual/12 figure, so the money-flow slices
+  // and the headline all reconcile against one month of actual cash.
+  const subsMonthly = data.subscriptionsSpend;
+  // Saved = what's left after BOTH one-off spend and recurring subscriptions.
+  const saved = data.income - data.spend - subsMonthly;
+  // The savings rate is meaningful only when the report month actually has a
+  // salary credit. Early-in-the-month scans have spend but no income yet — show
+  // an explicit "awaiting salary" state instead of a misleading 0% / negative.
+  const showSavings = data.hasIncome && data.income > 0;
+  const savingsRate = showSavings ? Math.round((saved / data.income) * 100) : null;
   const report = analyzeLeaks(data.subscriptions, now);
 
   const spendPct = data.income > 0 ? (data.spend / data.income) * 100 : 0;
@@ -30,18 +61,32 @@ export function DashboardScreen({ data, now }: { data: AppData; now: Date }) {
 
   const topCats = [...data.categories].sort((a, b) => b.amount - a.amount).slice(0, 3);
   const maxCat = Math.max(1, ...topCats.map((c) => c.amount));
+  // Non-dominant currencies surfaced alongside the excluded-currency note, so
+  // a USD-spending user sees their other-currency outflow rather than a silent gap.
+  const otherCurrencies = data.currencyBreakdown.filter((c) => c.currency !== data.currency);
 
   return (
     <div className="space-y-3.5">
+      {rescan}
       <section className="relative overflow-hidden rounded-2xl bg-gradient-to-br from-[#10243d] to-[#133a2c] p-5 text-white">
-        <div className="text-[12px] font-semibold text-[#9fb6cf]">Saved this month</div>
-        <div className="my-1 text-[34px] font-extrabold tracking-tight tabular">{formatMoney(saved)}</div>
-        <div className="text-[12.5px] font-semibold text-[#b6f0d6]">↑ {savingsRate}% savings rate</div>
+        <div className="text-[12px] font-semibold text-[#9fb6cf]">
+          {showSavings ? 'Saved this month' : 'Spent so far'}
+        </div>
+        <div className="my-1 text-[34px] font-extrabold tracking-tight tabular">
+          {money(showSavings ? saved : data.spend + subsMonthly)}
+        </div>
+        {showSavings ? (
+          <div className="text-[12.5px] font-semibold text-[#b6f0d6]">↑ {savingsRate}% savings rate</div>
+        ) : (
+          <div className="text-[12.5px] font-semibold text-[#f3c98b]">
+            No salary seen this period — savings rate unavailable
+          </div>
+        )}
         <div className="mt-4 flex gap-2.5">
           {[
-            { v: formatMoney(data.income), l: 'Income' },
-            { v: formatMoney(data.spend), l: 'Spent' },
-            { v: formatMoney(subsMonthly), l: 'Subs' },
+            { v: money(data.income), l: 'Income' },
+            { v: money(data.spend), l: 'Spent' },
+            { v: money(subsMonthly), l: 'Subs' },
           ].map((m) => (
             <div key={m.l} className="flex-1 rounded-xl border border-white/10 bg-white/5 px-2.5 py-2.5">
               <b className="block text-[15px] tabular">{m.v}</b>
@@ -54,7 +99,7 @@ export function DashboardScreen({ data, now }: { data: AppData; now: Date }) {
       <Card>
         <div className="mb-3 flex items-center justify-between">
           <SectionTitle>Money flow</SectionTitle>
-          <span className="text-[11px] text-ink-faint">of {formatMoney(data.income)}</span>
+          <span className="text-[11px] text-ink-faint">of {money(data.income)}</span>
         </div>
         <div className="flex h-3 overflow-hidden rounded-full bg-line">
           <i className="block h-full bg-danger" style={{ width: `${spendPct}%` }} />
@@ -108,7 +153,7 @@ export function DashboardScreen({ data, now }: { data: AppData; now: Date }) {
                   </div>
                 </div>
                 <div className="text-right">
-                  <b className="text-[13.5px] tabular">{formatMoney(c.amount)}</b>
+                  <b className="text-[13.5px] tabular">{money(c.amount)}</b>
                   <span className="block text-[11px] text-ink-faint">
                     {formatPercentDelta(c.deltaRatio)}
                   </span>
@@ -118,6 +163,69 @@ export function DashboardScreen({ data, now }: { data: AppData; now: Date }) {
           </Card>
         </div>
       )}
+
+      {data.excludedCurrencyCount > 0 && (
+        <p className="px-2.5 text-center text-[11px] leading-relaxed text-ink-faint">
+          {data.excludedCurrencyCount} transaction
+          {data.excludedCurrencyCount === 1 ? '' : 's'} in other currencies aren&apos;t included in
+          the {data.currency} totals above
+          {otherCurrencies.length > 0 ? (
+            <>
+              {' '}
+              —{' '}
+              {otherCurrencies
+                .map((c) => {
+                  const parts = [
+                    c.spend > 0 ? `${formatMoney(c.spend, c.currency)} spent` : '',
+                    c.income > 0 ? `${formatMoney(c.income, c.currency)} in` : '',
+                  ].filter(Boolean);
+                  return parts.join(', ');
+                })
+                .join(' · ')}
+              .
+            </>
+          ) : (
+            '.'
+          )}
+        </p>
+      )}
+
+      {data.excludedLargeExpenseCount > 0 && (
+        <p className="px-2.5 text-center text-[11px] leading-relaxed text-ink-faint">
+          {data.excludedLargeExpenseCount} large charge
+          {data.excludedLargeExpenseCount === 1 ? ' was' : 's were'} set aside from the totals as a
+          safety check (possible statement balances). Review them in your inbox if they were real
+          purchases.
+        </p>
+      )}
+    </div>
+  );
+}
+
+function RescanBar({
+  onRescan,
+  rescanning,
+  lastScannedAt,
+}: {
+  onRescan: () => void;
+  rescanning: boolean;
+  lastScannedAt: string | null;
+}) {
+  return (
+    <div className="flex items-center justify-between">
+      <span className="text-[11.5px] text-ink-faint">
+        {rescanning ? 'Scanning your inbox…' : lastScannedAt ? `Updated ${lastScannedAt}` : 'Up to date'}
+      </span>
+      <button
+        type="button"
+        onClick={onRescan}
+        disabled={rescanning}
+        aria-label="Re-scan inbox"
+        className="inline-flex items-center gap-1.5 rounded-full border border-line bg-white px-3 py-1.5 text-[12px] font-semibold text-ink-soft shadow-[0_2px_8px_-4px_rgba(13,22,45,0.18)] transition hover:bg-line disabled:opacity-60"
+      >
+        <span className={rescanning ? 'animate-spin' : ''}>↻</span>
+        {rescanning ? 'Scanning…' : 'Re-scan'}
+      </button>
     </div>
   );
 }

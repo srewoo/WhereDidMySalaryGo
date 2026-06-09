@@ -44,6 +44,14 @@ describe('createLlmClient.verifyKey', () => {
     expect(await client.verifyKey()).toEqual({ ok: true });
   });
 
+  it('should treat an accepted 2xx with empty content as a valid key', async () => {
+    // gpt-5-mini (reasoning) can spend the tiny ping budget on thinking and
+    // return a 200 with no message content. The key is still valid.
+    const fetchImpl = vi.fn().mockResolvedValue(res(200, { choices: [{ message: {} }] }));
+    const client = createLlmClient('openai', 'sk-x', 'gpt-5-mini', { ...fast, fetchImpl });
+    expect(await client.verifyKey()).toEqual({ ok: true });
+  });
+
   it('should map a 401 to a rejected-key result', async () => {
     const fetchImpl = vi.fn().mockResolvedValue(res(401, {}));
     const client = createLlmClient('openai', 'sk-bad', 'gpt-5-mini', { ...fast, fetchImpl });

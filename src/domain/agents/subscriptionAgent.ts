@@ -30,12 +30,7 @@ const SERVICE_GROUPS: ReadonlyArray<[readonly string[], string]> = [
 ];
 
 /** Categories where a recurring cadence is plausible from just two charges. */
-const RECURRING_CATEGORIES = new Set<Category>([
-  'Software',
-  'Entertainment',
-  'Utilities',
-  'Education',
-]);
+const RECURRING_CATEGORIES = new Set<Category>(['Utility Bills', 'EMIs', 'Electronics']);
 
 function daysBetween(a: string, b: string): number {
   return Math.abs(new Date(`${b}T00:00:00Z`).getTime() - new Date(`${a}T00:00:00Z`).getTime()) / MS_PER_DAY;
@@ -91,6 +86,11 @@ export function detectSubscriptions(txns: readonly CategorizedTransaction[]): Su
     const known = KNOWN_SUBSCRIPTIONS.has(key);
 
     let frequency = classifyFrequency(median(intervals));
+    // Cadence is "measured" only when derived from real spacing between ≥2
+    // charges. A single-charge known service gets an *assumed* monthly cadence
+    // below — flagged so downstream savings logic doesn't annualise one charge
+    // × 12 (a yearly Netflix/Adobe plan seen once would otherwise read as 12×).
+    let cadenceConfidence: 'measured' | 'assumed' = 'measured';
     // Two charges in a high-churn category (Shopping/Food/etc.) are almost
     // certainly two separate purchases, not a subscription. Require ≥3 charges,
     // a recurring-friendly category, or a known service.
@@ -99,6 +99,8 @@ export function detectSubscriptions(txns: readonly CategorizedTransaction[]): Su
     }
     if (!frequency && known) frequency = 'monthly';
     if (!frequency) continue; // not recurring → not a subscription
+    // No real interval observed (single charge) ⇒ the cadence is a guess.
+    if (intervals.length === 0) cadenceConfidence = 'assumed';
 
     const latest = sorted[sorted.length - 1]!;
     // Keep a price point whenever the amount changes (captures price hikes,
@@ -118,6 +120,7 @@ export function detectSubscriptions(txns: readonly CategorizedTransaction[]): Su
       amount: latest.amount,
       currency: latest.currency,
       frequency,
+      cadenceConfidence,
       lastSeen: latest.date,
       priceHistory,
       ...(group ? { serviceGroup: group } : {}),

@@ -1,11 +1,5 @@
-import { useMemo, useState } from 'react';
-import {
-  PROVIDERS,
-  PROVIDER_IDS,
-  isModelAllowedForPlan,
-  modelsForPlan,
-  type LlmProviderId,
-} from '../domain/llm/providers';
+import { useState } from 'react';
+import { PROVIDERS, PROVIDER_IDS, type LlmProviderId } from '../domain/llm/providers';
 import { maskApiKey, validateApiKey } from '../domain/llm/validateKey';
 import { createLlmClient, type LlmClient } from '../domain/llm/client';
 import { SCAN_DAY_PRESETS } from '../domain/scan/scanWindow';
@@ -39,21 +33,15 @@ export function SettingsScreen({
   const [keyTouched, setKeyTouched] = useState(false);
   const [verify, setVerify] = useState<VerifyState>({ status: 'idle' });
 
-  const isPremium = draft.plan === 'premium';
-  const allowedModels = useMemo(
-    () => modelsForPlan(draft.aiProvider, isPremium),
-    [draft.aiProvider, isPremium],
-  );
   const keyResult = validateApiKey(draft.aiProvider, draft.apiKey);
 
   function patch(next: Partial<Settings>) {
     setVerify({ status: 'idle' }); // any edit invalidates a prior verification
     setDraft((d) => {
       const merged = { ...d, ...next };
-      // Keep model valid for the selected provider + plan.
-      if (!isModelAllowedForPlan(merged.aiProvider, merged.aiModel, merged.plan === 'premium')) {
-        const fallback = modelsForPlan(merged.aiProvider, merged.plan === 'premium')[0];
-        if (fallback) merged.aiModel = fallback.id;
+      // Keep the model valid for the selected provider.
+      if (!PROVIDERS[merged.aiProvider].models.some((m) => m.id === merged.aiModel)) {
+        merged.aiModel = PROVIDERS[merged.aiProvider].models[0]?.id ?? merged.aiModel;
       }
       return merged;
     });
@@ -107,18 +95,16 @@ export function SettingsScreen({
         <SectionTitle>2 · Model</SectionTitle>
         <div className="space-y-2.5">
           {PROVIDERS[draft.aiProvider].models.map((model) => {
-            const locked = !allowedModels.some((m) => m.id === model.id);
             const on = draft.aiModel === model.id;
             return (
               <button
                 key={model.id}
                 type="button"
-                disabled={locked}
                 onClick={() => patch({ aiModel: model.id })}
                 aria-pressed={on}
                 className={`flex w-full items-center gap-3 rounded-xl border-[1.5px] p-3 text-left transition ${
                   on ? 'border-violet bg-violet-wash' : 'border-line-strong'
-                } ${locked ? 'opacity-50' : ''}`}
+                }`}
               >
                 <span
                   className={`grid h-[18px] w-[18px] shrink-0 place-items-center rounded-full border-2 ${
@@ -128,13 +114,8 @@ export function SettingsScreen({
                   {on && <span className="h-2 w-2 rounded-full bg-violet" />}
                 </span>
                 <span className="flex-1">
-                  <span className="flex items-center gap-1.5 text-[13.5px] font-semibold">
-                    {model.label}
-                    {locked && (
-                      <span className="text-[10px] font-bold text-violet">🔒 Premium</span>
-                    )}
-                  </span>
-                  <span className="text-[11px] text-ink-faint">{model.note}</span>
+                  <span className="text-[13.5px] font-semibold">{model.label}</span>
+                  <span className="block text-[11px] text-ink-faint">{model.note}</span>
                 </span>
               </button>
             );
@@ -228,13 +209,11 @@ export function SettingsScreen({
             })}
           </div>
           <p className="mt-2.5 text-[11px] leading-relaxed text-ink-faint">
-            📅 We only ever read mail from the last <b>366 days</b> — enough to catch yearly
-            renewals & price changes. Older mail is never touched.
+            📅 We read mail from the last <b>{draft.scanDays} days</b> only — never older (366 max).
+            A longer window catches yearly renewals &amp; price changes.
           </p>
         </Card>
       </div>
-
-      <PlanToggle plan={draft.plan} onToggle={(plan) => patch({ plan })} />
 
       <button
         type="button"
@@ -245,40 +224,5 @@ export function SettingsScreen({
         Save &amp; re-scan
       </button>
     </div>
-  );
-}
-
-function PlanToggle({
-  plan,
-  onToggle,
-}: {
-  plan: Settings['plan'];
-  onToggle: (plan: Settings['plan']) => void;
-}) {
-  return (
-    <Card>
-      <div className="flex items-center justify-between">
-        <div>
-          <b className="text-[13px]">Plan</b>
-          <div className="text-[11px] text-ink-faint">
-            Premium unlocks all models &amp; weekly reports
-          </div>
-        </div>
-        <div className="flex rounded-[10px] bg-line p-[3px]">
-          {(['free', 'premium'] as const).map((p) => (
-            <button
-              key={p}
-              type="button"
-              onClick={() => onToggle(p)}
-              className={`rounded-lg px-3 py-1.5 text-[11.5px] font-semibold capitalize transition ${
-                plan === p ? 'bg-white text-ink shadow-sm' : 'text-ink-soft'
-              }`}
-            >
-              {p}
-            </button>
-          ))}
-        </div>
-      </div>
-    </Card>
   );
 }

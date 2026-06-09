@@ -1,4 +1,4 @@
-import type { LlmProviderId } from './providers';
+import { findModel, type LlmProviderId } from './providers';
 import type { ChatMessage, CompleteOptions } from './messages';
 import { LlmError } from './transport';
 
@@ -41,6 +41,15 @@ function splitSystem(messages: readonly ChatMessage[]): {
 /** OpenAI Chat Completions. */
 const openai: ProviderAdapter = {
   buildRequest(apiKey, model, messages, opts) {
+    const reasoning = findModel('openai', model)?.reasoning ?? false;
+    const body: Record<string, unknown> = {
+      model,
+      messages: messages.map((m) => ({ role: m.role, content: m.content })),
+      // Reasoning models require max_completion_tokens; it also works for chat models.
+      max_completion_tokens: opts.maxTokens ?? DEFAULT_MAX_TOKENS,
+    };
+    // Reasoning models only allow the default temperature — omit it.
+    if (!reasoning) body.temperature = opts.temperature ?? 0.2;
     return {
       url: 'https://api.openai.com/v1/chat/completions',
       init: {
@@ -49,12 +58,7 @@ const openai: ProviderAdapter = {
           'content-type': 'application/json',
           authorization: `Bearer ${apiKey}`,
         },
-        body: JSON.stringify({
-          model,
-          messages: messages.map((m) => ({ role: m.role, content: m.content })),
-          max_tokens: opts.maxTokens ?? DEFAULT_MAX_TOKENS,
-          temperature: opts.temperature ?? 0.2,
-        }),
+        body: JSON.stringify(body),
       },
     };
   },
@@ -72,6 +76,9 @@ const openai: ProviderAdapter = {
 const anthropic: ProviderAdapter = {
   buildRequest(apiKey, model, messages, opts) {
     const { system, rest } = splitSystem(messages);
+    const reasoning = findModel('anthropic', model)?.reasoning ?? false;
+    // Extended-thinking models require temperature = 1; others use a low temp.
+    const temperature = reasoning ? 1 : (opts.temperature ?? 0.2);
     return {
       url: 'https://api.anthropic.com/v1/messages',
       init: {
@@ -86,7 +93,7 @@ const anthropic: ProviderAdapter = {
         body: JSON.stringify({
           model,
           max_tokens: opts.maxTokens ?? DEFAULT_MAX_TOKENS,
-          temperature: opts.temperature ?? 0.2,
+          temperature,
           ...(system ? { system } : {}),
           messages: rest.map((m) => ({ role: m.role, content: m.content })),
         }),
